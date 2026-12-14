@@ -1,5 +1,6 @@
 package org.delcom.ifs25006springbootpayroll.config;
 
+import org.delcom.ifs25006springbootpayroll.adapter.ai.OpenAiCompatibleGateway;
 import org.delcom.ifs25006springbootpayroll.adapter.export.CsvExporter;
 import org.delcom.ifs25006springbootpayroll.adapter.presenter.PayrollPresenter;
 import org.delcom.ifs25006springbootpayroll.adapter.repository.JdbcAdjustmentRepository;
@@ -17,6 +18,7 @@ import org.delcom.ifs25006springbootpayroll.adapter.security.FieldCipher;
 import org.delcom.ifs25006springbootpayroll.adapter.security.NoopFieldCipher;
 import org.delcom.ifs25006springbootpayroll.adapter.security.TokenSigner;
 import org.delcom.ifs25006springbootpayroll.adapter.storage.FileStorage;
+import org.delcom.ifs25006springbootpayroll.domain.port.IAiGateway;
 import org.delcom.ifs25006springbootpayroll.domain.port.IFieldCipher;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IAdjustmentRepository;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IAttendanceRepository;
@@ -28,6 +30,7 @@ import org.delcom.ifs25006springbootpayroll.domain.repository.IPayrollRepository
 import org.delcom.ifs25006springbootpayroll.domain.repository.IRuleRepository;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
 import org.delcom.ifs25006springbootpayroll.usecase.AdjustmentUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.AiAssistantUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.AttendanceUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.AuditUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.AuthUseCase;
@@ -47,6 +50,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.CacheControl;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import tools.jackson.databind.ObjectMapper;
 
 import javax.sql.DataSource;
 import java.nio.charset.StandardCharsets;
@@ -292,6 +296,33 @@ public class AppConfig {
     @Bean
     public AuditUseCase auditUseCase(IAuditRepository auditRepository, Clock clock) {
         return new AuditUseCase(auditRepository, clock);
+    }
+
+    @Bean
+    public IAiGateway aiGateway(
+            @Value("${app.ai.endpoint:}") String endpoint,
+            @Value("${app.ai.api-key:}") String apiKey,
+            @Value("${app.ai.model:}") String model,
+            @Value("${app.ai.timeout-seconds:20}") int timeoutSeconds,
+            @Value("${app.ai.enabled:true}") boolean enabled,
+            ObjectMapper objectMapper
+    ) {
+        return new OpenAiCompatibleGateway(endpoint, apiKey, model, timeoutSeconds, enabled, objectMapper);
+    }
+
+    @Bean
+    public AiAssistantUseCase aiAssistantUseCase(
+            IAiGateway aiGateway,
+            IPayrollRepository payrollRepository,
+            PayslipUseCase payslipUseCase,
+            IAuditRepository auditRepository,
+            PayrollPresenter presenter,
+            ObjectMapper objectMapper,
+            Clock clock
+    ) {
+        return new AiAssistantUseCase(
+                aiGateway, payrollRepository, payslipUseCase, auditRepository, presenter, objectMapper, clock
+        );
     }
 
     @Bean

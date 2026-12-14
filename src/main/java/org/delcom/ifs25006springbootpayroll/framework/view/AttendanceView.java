@@ -24,6 +24,7 @@ import org.delcom.ifs25006springbootpayroll.domain.entity.EmployeeStatus;
 import org.delcom.ifs25006springbootpayroll.domain.entity.PayrollRun;
 import org.delcom.ifs25006springbootpayroll.domain.entity.User;
 import org.delcom.ifs25006springbootpayroll.domain.exception.DomainException;
+import org.delcom.ifs25006springbootpayroll.domain.model.AttendanceDraft;
 import org.delcom.ifs25006springbootpayroll.domain.model.EmployeeFilter;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IPayrollRepository;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
@@ -31,6 +32,7 @@ import org.delcom.ifs25006springbootpayroll.framework.auth.AuthSession;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.ConfirmActionDialog;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.PageHeader;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.UiHelpers;
+import org.delcom.ifs25006springbootpayroll.usecase.AiAssistantUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.AttendanceUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.EmployeeUseCase;
 
@@ -75,6 +77,7 @@ public class AttendanceView extends VerticalLayout implements BeforeEnterObserve
 
     private final AttendanceUseCase attendanceUseCase;
     private final EmployeeUseCase employeeUseCase;
+    private final AiAssistantUseCase aiAssistantUseCase;
     private final IPayrollRepository payrollRepository;
     private final IUserRepository userRepository;
     private final TokenSigner tokenSigner;
@@ -86,6 +89,7 @@ public class AttendanceView extends VerticalLayout implements BeforeEnterObserve
     private final Paragraph summaryText = new Paragraph();
     private final Button fillFullBtn = new Button("Isi hadir penuh untuk yang belum diisi");
     private final Button importBtn = new Button("Impor CSV");
+    private final Button aiImportBtn = new Button("Impor Teks (AI)");
     private final Button saveBtn = new Button("Simpan Semua Baris");
     private final Grid<AttendanceRowModel> grid = new Grid<>(AttendanceRowModel.class, false);
     private final List<AttendanceRowModel> currentRows = new ArrayList<>();
@@ -95,6 +99,7 @@ public class AttendanceView extends VerticalLayout implements BeforeEnterObserve
     public AttendanceView(
             AttendanceUseCase attendanceUseCase,
             EmployeeUseCase employeeUseCase,
+            AiAssistantUseCase aiAssistantUseCase,
             IPayrollRepository payrollRepository,
             IUserRepository userRepository,
             TokenSigner tokenSigner,
@@ -103,6 +108,7 @@ public class AttendanceView extends VerticalLayout implements BeforeEnterObserve
     ) {
         this.attendanceUseCase = attendanceUseCase;
         this.employeeUseCase = employeeUseCase;
+        this.aiAssistantUseCase = aiAssistantUseCase;
         this.payrollRepository = payrollRepository;
         this.userRepository = userRepository;
         this.tokenSigner = tokenSigner;
@@ -128,6 +134,9 @@ public class AttendanceView extends VerticalLayout implements BeforeEnterObserve
         fillFullBtn.addThemeVariants(ButtonVariant.LUMO_CONTRAST);
         fillFullBtn.addClickListener(e -> confirmFillFull());
         importBtn.addClickListener(e -> openImportDialog());
+        aiImportBtn.setId("attendance-ai-import");
+        aiImportBtn.addThemeVariants(ButtonVariant.LUMO_CONTRAST);
+        aiImportBtn.addClickListener(e -> openAiImportDialog());
 
         saveBtn.setId("attendance-save");
         saveBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
@@ -142,7 +151,7 @@ public class AttendanceView extends VerticalLayout implements BeforeEnterObserve
 
         summaryText.addClassName("pr-small");
 
-        HorizontalLayout controls = new HorizontalLayout(yearSelect, monthSelect, fillFullBtn, importBtn);
+        HorizontalLayout controls = new HorizontalLayout(yearSelect, monthSelect, fillFullBtn, importBtn, aiImportBtn);
         controls.setAlignItems(Alignment.END);
         controls.getStyle().set("flex-wrap", "wrap");
 
@@ -217,6 +226,7 @@ public class AttendanceView extends VerticalLayout implements BeforeEnterObserve
         lockedBanner.setVisible(locked);
         fillFullBtn.setEnabled(!locked);
         importBtn.setEnabled(!locked);
+        aiImportBtn.setEnabled(!locked);
         saveBtn.setEnabled(!locked);
 
         Map<Integer, AttendanceRecord> byEmp = attendanceUseCase.listByPeriod(actor, year, month).stream()
@@ -299,6 +309,73 @@ public class AttendanceView extends VerticalLayout implements BeforeEnterObserve
         });
         ok.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
         d.getFooter().add(cancel, ok);
+        d.open();
+    }
+
+    private void openAiImportDialog() {
+        Dialog d = new Dialog();
+        d.setHeaderTitle("Impor Absensi dari Catatan Teks (AI)");
+        d.setWidth("min(760px, 95vw)");
+
+        TextArea notesArea = new TextArea("Tempel catatan absensi bebas (pakai nomor karyawan seperti EMP-0001, tanpa NIK/NPWP)");
+        notesArea.setWidthFull();
+        notesArea.setMinHeight("130px");
+        notesArea.setPlaceholder("EMP-0001 hadir 20 hari, sakit 2 hari, lembur hari kerja 3.5 jam");
+
+        Grid<AttendanceDraft> previewGrid = new Grid<>(AttendanceDraft.class, false);
+        previewGrid.addColumn(AttendanceDraft::employeeNo).setHeader("Nomor").setAutoWidth(true);
+        previewGrid.addColumn(AttendanceDraft::presentDays).setHeader("Hadir");
+        previewGrid.addColumn(AttendanceDraft::sickDays).setHeader("Sakit");
+        previewGrid.addColumn(AttendanceDraft::leaveDays).setHeader("Izin");
+        previewGrid.addColumn(AttendanceDraft::absentDays).setHeader("Alpha");
+        previewGrid.addColumn(AttendanceDraft::overtimeWeekdayHours).setHeader("Lembur Kerja");
+        previewGrid.addColumn(AttendanceDraft::overtimeRestdayHours).setHeader("Lembur Libur");
+        previewGrid.setAllRowsVisible(true);
+        previewGrid.setVisible(false);
+
+        List<AttendanceDraft> draftsHolder = new ArrayList<>();
+        Button applyBtn = new Button("Terapkan ke Tabel");
+        applyBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        applyBtn.setEnabled(false);
+
+        Button parseBtn = new Button("Ekstrak Draf (AI)", e -> {
+            try {
+                List<AttendanceDraft> parsed = aiAssistantUseCase.parseAttendanceNotes(actor, notesArea.getValue());
+                draftsHolder.clear();
+                draftsHolder.addAll(parsed);
+                previewGrid.setItems(parsed);
+                previewGrid.setVisible(!parsed.isEmpty());
+                applyBtn.setEnabled(!parsed.isEmpty());
+                UiHelpers.notifySuccess("Ditemukan " + parsed.size() + " baris draf untuk ditinjau.");
+            } catch (DomainException ex) {
+                UiHelpers.notifyError(ex.getMessage());
+            }
+        });
+        parseBtn.addThemeVariants(ButtonVariant.LUMO_CONTRAST);
+
+        applyBtn.addClickListener(e -> {
+            Map<String, AttendanceRowModel> byNo = currentRows.stream()
+                    .collect(Collectors.toMap(r -> r.employee.getEmployeeNo().toUpperCase(), Function.identity(), (a, b) -> a));
+            int applied = 0;
+            for (AttendanceDraft draft : draftsHolder) {
+                AttendanceRowModel target = byNo.get(draft.employeeNo().toUpperCase());
+                if (target != null) {
+                    target.presentDays = draft.presentDays();
+                    target.sickDays = draft.sickDays();
+                    target.leaveDays = draft.leaveDays();
+                    target.absentDays = draft.absentDays();
+                    target.weekdayOt = draft.overtimeWeekdayHours().doubleValue();
+                    target.restdayOt = draft.overtimeRestdayHours().doubleValue();
+                    applied++;
+                }
+            }
+            grid.getDataProvider().refreshAll();
+            d.close();
+            UiHelpers.notifySuccess("Diterapkan " + applied + " baris ke tabel. Periksa lalu klik Simpan Semua Baris.");
+        });
+
+        d.add(new VerticalLayout(notesArea, parseBtn, previewGrid));
+        d.getFooter().add(new Button("Batal", e -> d.close()), applyBtn);
         d.open();
     }
 }

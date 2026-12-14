@@ -173,6 +173,7 @@ public class PayrollPresenter {
             case RUN_DELETED -> "Hapus Run Payroll";
             case BANK_EXPORTED -> "Ekspor Transfer Bank";
             case RULES_UPDATED -> "Perbarui Aturan";
+            case AI_ASSIST_USED -> "Asisten AI";
         };
     }
 

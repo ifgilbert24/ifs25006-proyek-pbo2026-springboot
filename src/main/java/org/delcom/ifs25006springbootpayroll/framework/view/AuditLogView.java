@@ -19,11 +19,16 @@ import org.delcom.ifs25006springbootpayroll.domain.entity.AuditAction;
 import org.delcom.ifs25006springbootpayroll.domain.entity.AuditLog;
 import org.delcom.ifs25006springbootpayroll.domain.entity.Permission;
 import org.delcom.ifs25006springbootpayroll.domain.entity.User;
+import org.delcom.ifs25006springbootpayroll.domain.exception.DomainException;
 import org.delcom.ifs25006springbootpayroll.domain.model.AuditFilter;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
 import org.delcom.ifs25006springbootpayroll.framework.auth.AuthSession;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.AiInsightCard;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.PageHeader;
+import org.delcom.ifs25006springbootpayroll.usecase.AiAssistantUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.AuditUseCase;
+
+import java.util.List;
 
 /**
  * Tampilan log audit hanya-baca dengan penyaringan tanggal, pelaku, dan aksi.
@@ -33,6 +38,7 @@ import org.delcom.ifs25006springbootpayroll.usecase.AuditUseCase;
 public class AuditLogView extends VerticalLayout implements BeforeEnterObserver {
 
     private final AuditUseCase auditUseCase;
+    private final AiAssistantUseCase aiAssistantUseCase;
     private final IUserRepository userRepository;
     private final TokenSigner tokenSigner;
     private final PayrollPresenter presenter;
@@ -41,15 +47,19 @@ public class AuditLogView extends VerticalLayout implements BeforeEnterObserver 
     private final DatePicker toDate = new DatePicker("Sampai Tanggal");
     private final TextField actorField = new TextField("Pelaku");
     private final ComboBox<AuditAction> actionBox = new ComboBox<>("Aksi", AuditAction.values());
+    private final AiInsightCard aiCard = new AiInsightCard("Ringkasan Aktivitas Audit");
     private final Grid<AuditLog> grid = new Grid<>(AuditLog.class, false);
+    private User actor;
 
     public AuditLogView(
             AuditUseCase auditUseCase,
+            AiAssistantUseCase aiAssistantUseCase,
             IUserRepository userRepository,
             TokenSigner tokenSigner,
             PayrollPresenter presenter
     ) {
         this.auditUseCase = auditUseCase;
+        this.aiAssistantUseCase = aiAssistantUseCase;
         this.userRepository = userRepository;
         this.tokenSigner = tokenSigner;
         this.presenter = presenter;
@@ -68,7 +78,10 @@ public class AuditLogView extends VerticalLayout implements BeforeEnterObserver 
 
         Button filterBtn = new Button("Terapkan", e -> grid.getDataProvider().refreshAll());
         filterBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-        HorizontalLayout filters = new HorizontalLayout(fromDate, toDate, actorField, actionBox, filterBtn);
+        Button aiSummaryBtn = new Button("Ringkas Aktivitas (AI)", e -> summarizeCurrentLogs());
+        aiSummaryBtn.setId("audit-ai-summarize");
+        aiSummaryBtn.addThemeVariants(ButtonVariant.LUMO_CONTRAST);
+        HorizontalLayout filters = new HorizontalLayout(fromDate, toDate, actorField, actionBox, filterBtn, aiSummaryBtn);
         filters.setAlignItems(Alignment.END);
         filters.setWidthFull();
         filters.getStyle().set("flex-wrap", "wrap");
@@ -81,19 +94,29 @@ public class AuditLogView extends VerticalLayout implements BeforeEnterObserver 
         grid.addColumn(AuditLog::detail).setHeader("Detail").setFlexGrow(1);
         grid.setPageSize(25);
 
-        add(new PageCard(filters, grid));
+        add(new PageCard(filters, aiCard, grid));
     }
 
     @Override
     public void beforeEnter(BeforeEnterEvent event) {
-        User actor = AuthSession.currentUser(userRepository, tokenSigner).orElse(null);
+        actor = AuthSession.currentUser(userRepository, tokenSigner).orElse(null);
         if (actor == null || !actor.getRole().can(Permission.VIEW_AUDIT_LOG)) {
             return;
         }
+        aiCard.setVisible(false);
         grid.setDataProvider(DataProvider.fromCallbacks(
                 q -> auditUseCase.search(actor, currentFilter(), q.getOffset(), q.getLimit()).stream(),
                 q -> (int) auditUseCase.count(actor, currentFilter())
         ));
+    }
+
+    private void summarizeCurrentLogs() {
+        try {
+            List<AuditLog> logs = auditUseCase.search(actor, currentFilter(), 0, 50);
+            aiCard.showResult("Ringkasan Aktivitas Audit", aiAssistantUseCase.summarizeAuditLogs(actor, logs));
+        } catch (DomainException ex) {
+            aiCard.showDisabledOrError(ex.getMessage());
+        }
     }
 
     private AuditFilter currentFilter() {

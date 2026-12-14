@@ -6,6 +6,7 @@ import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H1;
 import com.vaadin.flow.component.html.Paragraph;
+import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.component.textfield.TextField;
@@ -20,6 +21,7 @@ import org.delcom.ifs25006springbootpayroll.domain.entity.User;
 import org.delcom.ifs25006springbootpayroll.domain.exception.DomainException;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
 import org.delcom.ifs25006springbootpayroll.framework.auth.AuthSession;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.ThemeToggle;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.UiHelpers;
 import org.delcom.ifs25006springbootpayroll.usecase.AuthUseCase;
 
@@ -54,11 +56,19 @@ public class RegisterView extends Div implements BeforeEnterObserver {
 
         addClassName("pr-login-shell");
         getElement().setAttribute("role", "main");
+        addAttachListener(e -> ThemeToggle.syncThemeOnAttach(this));
 
         Div card = new Div();
         card.addClassName("pr-login-card");
 
+        Span brandMark = new Span("PG");
+        brandMark.addClassName("pr-auth-mark");
+        brandMark.getElement().setAttribute("aria-hidden", "true");
+
         H1 title = new H1("Daftar Akun");
+        Div brandRow = new Div(brandMark, title);
+        brandRow.addClassName("pr-auth-brand");
+
         Paragraph company = new Paragraph(appSettings.companyName());
         company.addClassName("pr-small");
 
@@ -97,7 +107,7 @@ public class RegisterView extends Div implements BeforeEnterObserver {
         loginLink.setId("register-login-link");
 
         VerticalLayout form = new VerticalLayout(
-                title,
+                brandRow,
                 company,
                 errorBanner,
                 fullNameField,

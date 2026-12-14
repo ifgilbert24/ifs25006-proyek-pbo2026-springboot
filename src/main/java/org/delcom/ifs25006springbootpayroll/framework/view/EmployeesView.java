@@ -4,6 +4,8 @@ import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextField;
@@ -29,6 +31,7 @@ import org.delcom.ifs25006springbootpayroll.framework.view.component.UiHelpers;
 import org.delcom.ifs25006springbootpayroll.usecase.DepartmentUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.EmployeeUseCase;
 
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -48,8 +51,11 @@ public class EmployeesView extends VerticalLayout implements BeforeEnterObserver
     private final ComboBox<Department> deptFilter = new ComboBox<>("Departemen");
     private final ComboBox<EmployeeStatus> statusFilter = new ComboBox<>("Status", EmployeeStatus.values());
     private final Grid<Employee> grid = new Grid<>(Employee.class, false);
+    private final Div mobileCards = new Div();
     private final EmptyState emptyState;
+    private final PageCard tableCard;
     private Map<Integer, String> deptNames = Map.of();
+    private boolean compactDensity = false;
 
     public EmployeesView(
             EmployeeUseCase employeeUseCase,
@@ -87,11 +93,16 @@ public class EmployeesView extends VerticalLayout implements BeforeEnterObserver
         statusFilter.setClearButtonVisible(true);
         statusFilter.addValueChangeListener(e -> reloadGrid());
 
-        HorizontalLayout filterBar = new HorizontalLayout(searchField, deptFilter, statusFilter);
+        Button densityBtn = new Button("Tampilan Ringkas");
+        densityBtn.setId("employee-density-toggle");
+        densityBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+
+        HorizontalLayout filterBar = new HorizontalLayout(searchField, deptFilter, statusFilter, densityBtn);
         filterBar.setWidthFull();
         filterBar.setAlignItems(Alignment.END);
         filterBar.getStyle().set("flex-wrap", "wrap");
 
+        grid.addClassName("pr-desktop-only-grid");
         grid.addColumn(Employee::getEmployeeNo).setHeader("Nomor").setAutoWidth(true);
         grid.addColumn(Employee::getFullName).setHeader("Nama").setAutoWidth(true).setFlexGrow(1);
         grid.addColumn(e -> deptNames.getOrDefault(e.getDepartmentId(), "-")).setHeader("Departemen").setAutoWidth(true);
@@ -104,6 +115,8 @@ public class EmployeesView extends VerticalLayout implements BeforeEnterObserver
         }).setHeader("Aksi").setAutoWidth(true);
         grid.setPageSize(25);
 
+        mobileCards.addClassName("pr-mobile-cards");
+
         Button emptyCta = new Button("Tambah Karyawan Pertama", e -> getUI().ifPresent(ui -> ui.navigate("employees/new")));
         emptyCta.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
         emptyState = new EmptyState(
@@ -113,7 +126,18 @@ public class EmployeesView extends VerticalLayout implements BeforeEnterObserver
         );
         emptyState.setVisible(false);
 
-        add(new PageCard(filterBar, grid, emptyState));
+        tableCard = new PageCard(filterBar, grid, mobileCards, emptyState);
+        densityBtn.addClickListener(e -> {
+            compactDensity = !compactDensity;
+            if (compactDensity) {
+                tableCard.addClassName("pr-density-compact");
+                densityBtn.setText("Tampilan Nyaman");
+            } else {
+                tableCard.removeClassName("pr-density-compact");
+                densityBtn.setText("Tampilan Ringkas");
+            }
+        });
+        add(tableCard);
     }
 
     @Override
@@ -148,6 +172,27 @@ public class EmployeesView extends VerticalLayout implements BeforeEnterObserver
                 && deptFilter.getValue() == null && statusFilter.getValue() == null;
         emptyState.setVisible(isEmpty);
         grid.setVisible(!isEmpty);
+        mobileCards.setVisible(!isEmpty);
+        mobileCards.removeAll();
+        if (!isEmpty) {
+            List<Employee> preview = employeeUseCase.search(actor, currentFilter(), 0, 25);
+            for (Employee emp : preview) {
+                Div card = new Div();
+                card.addClassName("pr-mobile-card");
+                Span title = new Span(emp.getEmployeeNo() + " - " + emp.getFullName());
+                title.getStyle().set("font-weight", "600");
+                Span sub = new Span(deptNames.getOrDefault(emp.getDepartmentId(), "-") + " | " + emp.getPositionTitle());
+                sub.addClassName("pr-small");
+                Button detail = new Button("Detail", ev -> getUI().ifPresent(ui -> ui.navigate("employees/" + emp.getId())));
+                detail.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_TERTIARY);
+                HorizontalLayout row = new HorizontalLayout(StatusBadge.forEmployee(emp.getStatus()), detail);
+                row.setWidthFull();
+                row.setJustifyContentMode(JustifyContentMode.BETWEEN);
+                row.setAlignItems(Alignment.CENTER);
+                card.add(title, sub, row);
+                mobileCards.add(card);
+            }
+        }
     }
 
     private EmployeeFilter currentFilter() {

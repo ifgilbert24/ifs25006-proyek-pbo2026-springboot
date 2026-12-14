@@ -41,6 +41,12 @@ app:
   data-enc-key: ${DATA_ENC_KEY:}
   require-encryption: ${REQUIRE_ENCRYPTION:false}
   csv-delimiter: ${CSV_DELIMITER:;}
+  ai:
+    endpoint: ${OPENAI_ENDPOINT:}
+    api-key: ${OPENAI_KEY:}
+    model: ${OPENAI_MODEL:}
+    timeout-seconds: ${AI_TIMEOUT_SECONDS:20}
+    enabled: ${AI_ENABLED:true}
 
 vaadin:
   launch-browser: false

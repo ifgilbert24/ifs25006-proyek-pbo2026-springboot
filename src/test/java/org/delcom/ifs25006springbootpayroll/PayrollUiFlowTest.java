@@ -156,8 +156,12 @@ class PayrollUiFlowTest {
         _assertOne(UsersView.class);
         UI.getCurrent().navigate("rules");
         _assertOne(RulesView.class);
+        _click(_get(Button.class, s -> s.withId("rule-ai-simulate")));
+        Dialog simDialog = _get(Dialog.class);
+        _click(_get(simDialog, Button.class, s -> s.withText("Tutup")));
         UI.getCurrent().navigate("audit");
         _assertOne(AuditLogView.class);
+        _click(_get(Button.class, s -> s.withId("audit-ai-summarize")));
         UI.getCurrent().navigate("payroll");
         _assertOne(DashboardView.class);
 
@@ -206,6 +210,7 @@ class PayrollUiFlowTest {
         _assertOne(DepartmentsView.class);
         UI.getCurrent().navigate("employees");
         _assertOne(EmployeesView.class);
+        _click(_get(Button.class, s -> s.withId("employee-density-toggle")));
         UI.getCurrent().navigate("employees/" + sari.getId());
         _assertOne(EmployeeFormView.class);
         UI.getCurrent().navigate("attendance");
@@ -232,6 +237,7 @@ class PayrollUiFlowTest {
         _assertOne(DashboardView.class);
         UI.getCurrent().navigate("payroll/" + run.getId());
         _assertOne(PayrollRunDetailView.class);
+        _click(_get(Button.class, s -> s.withId("run-ai-analyze")));
         _click(_get(Button.class, s -> s.withId("run-approve")));
         Dialog approveDialog = _get(Dialog.class);
         _click(_get(approveDialog, Button.class, s -> s.withText("Setujui payroll")));
@@ -252,5 +258,6 @@ class PayrollUiFlowTest {
         _assertOne(PayslipsView.class);
         _click(_get(Button.class, s -> s.withText("Buka & Cetak Slip")));
         _assertOne(PayslipDialog.class);
+        _click(_get(Button.class, s -> s.withId("payslip-ai-explain")));
     }
 }

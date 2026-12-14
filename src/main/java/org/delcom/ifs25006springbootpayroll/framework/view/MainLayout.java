@@ -25,6 +25,7 @@ import org.delcom.ifs25006springbootpayroll.domain.entity.Role;
 import org.delcom.ifs25006springbootpayroll.domain.entity.User;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
 import org.delcom.ifs25006springbootpayroll.framework.auth.AuthSession;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.ThemeToggle;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.UiHelpers;
 
 import java.util.LinkedHashMap;
@@ -102,7 +103,9 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
         logoutBtn.setId("nav-logout");
         logoutBtn.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_TERTIARY);
 
-        HorizontalLayout userActions = new HorizontalLayout(userBadge, logoutBtn);
+        ThemeToggle themeToggle = new ThemeToggle();
+
+        HorizontalLayout userActions = new HorizontalLayout(userBadge, themeToggle, logoutBtn);
         userActions.setAlignItems(FlexComponent.Alignment.CENTER);
         userActions.setSpacing(true);
 

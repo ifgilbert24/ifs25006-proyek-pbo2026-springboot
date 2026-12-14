@@ -25,6 +25,7 @@ import org.delcom.ifs25006springbootpayroll.domain.model.YtdSummary;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
 import org.delcom.ifs25006springbootpayroll.framework.auth.AuthSession;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.EmptyState;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.MiniBarChart;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.PageHeader;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.RunStepper;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.StatCard;
@@ -36,6 +37,8 @@ import org.delcom.ifs25006springbootpayroll.usecase.PayslipUseCase;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -123,6 +126,7 @@ public class DashboardView extends VerticalLayout implements BeforeEnterObserver
                     new RunStepper(latestRun.getStatus()),
                     detailBtn
             ));
+            add(new PageCard(buildNetTrendChart("Tren Total Neto Payroll", runs)));
         }
 
         List<Employee> expiring = employeeUseCase.findExpiringContracts(hr, 30);
@@ -170,6 +174,25 @@ public class DashboardView extends VerticalLayout implements BeforeEnterObserver
             }
         }
         add(actionCard);
+        if (!runs.isEmpty()) {
+            add(new PageCard(buildNetTrendChart("Tren Total Biaya Perusahaan", runs)));
+        }
+    }
+
+    private MiniBarChart buildNetTrendChart(String title, List<PayrollRun> runs) {
+        List<PayrollRun> recent = new ArrayList<>(runs.stream().limit(6).toList());
+        Collections.reverse(recent);
+        List<MiniBarChart.BarPoint> points = recent.stream()
+                .map(r -> {
+                    long amount = r.getTotalEmployerCost() > 0 ? r.getTotalEmployerCost() : r.getTotalNet();
+                    return new MiniBarChart.BarPoint(
+                            presenter.periodLabel(r.getPeriodYear(), r.getPeriodMonth()),
+                            amount,
+                            presenter.compactRupiah(amount)
+                    );
+                })
+                .toList();
+        return new MiniBarChart(title, points);
     }
 
     private void buildEmployeeDashboard(User employee) {

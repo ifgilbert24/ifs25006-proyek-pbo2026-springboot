@@ -36,6 +36,7 @@ import org.delcom.ifs25006springbootpayroll.domain.model.BankMismatchWarning;
 import org.delcom.ifs25006springbootpayroll.domain.model.ReadinessIssue;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
 import org.delcom.ifs25006springbootpayroll.framework.auth.AuthSession;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.AiInsightCard;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.ConfirmActionDialog;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.PageHeader;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.ReadinessPanel;
@@ -43,6 +44,7 @@ import org.delcom.ifs25006springbootpayroll.framework.view.component.RunStepper;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.StatCard;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.StatusBadge;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.UiHelpers;
+import org.delcom.ifs25006springbootpayroll.usecase.AiAssistantUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.PayrollUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.ReportUseCase;
 
@@ -61,6 +63,7 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
 
     private final PayrollUseCase payrollUseCase;
     private final ReportUseCase reportUseCase;
+    private final AiAssistantUseCase aiAssistantUseCase;
     private final CsvExporter csvExporter;
     private final IUserRepository userRepository;
     private final TokenSigner tokenSigner;
@@ -75,6 +78,7 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
     private final ProgressBar progressBar = new ProgressBar();
     private final Paragraph progressLabel = new Paragraph();
     private final Div readinessWrap = new Div();
+    private final AiInsightCard aiCard = new AiInsightCard("Analisis Anomali Payroll");
     private final Div statsWrap = new Div();
     private final Grid<PayrollItem> itemsGrid = new Grid<>(PayrollItem.class, false);
 
@@ -85,6 +89,7 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
     public PayrollRunDetailView(
             PayrollUseCase payrollUseCase,
             ReportUseCase reportUseCase,
+            AiAssistantUseCase aiAssistantUseCase,
             CsvExporter csvExporter,
             IUserRepository userRepository,
             TokenSigner tokenSigner,
@@ -94,6 +99,7 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
     ) {
         this.payrollUseCase = payrollUseCase;
         this.reportUseCase = reportUseCase;
+        this.aiAssistantUseCase = aiAssistantUseCase;
         this.csvExporter = csvExporter;
         this.userRepository = userRepository;
         this.tokenSigner = tokenSigner;
@@ -125,13 +131,14 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
         itemsGrid.addColumn(i -> presenter.rupiah(i.getPph21())).setHeader("PPh 21").setAutoWidth(true);
         itemsGrid.addColumn(i -> presenter.rupiah(i.getNetPay())).setHeader("Neto").setAutoWidth(true);
         itemsGrid.addComponentColumn(item -> {
-            Button viewBtn = new Button("Lihat Slip", e -> new PayslipDialog(appSettings.companyName(), currentRun, item, presenter).open());
+            Button viewBtn = new Button("Lihat Slip",
+                    e -> new PayslipDialog(appSettings.companyName(), currentRun, item, presenter, aiAssistantUseCase, actor).open());
             viewBtn.addThemeVariants(ButtonVariant.LUMO_SMALL);
             return viewBtn;
         }).setHeader("Slip").setAutoWidth(true);
         itemsGrid.setAllRowsVisible(true);
 
-        add(headerWrap, stepperWrap, staleBanner, progressCard, readinessWrap, statsWrap, new PageCard(new H2("Daftar Slip Karyawan"), itemsGrid));
+        add(headerWrap, stepperWrap, staleBanner, progressCard, readinessWrap, aiCard, statsWrap, new PageCard(new H2("Daftar Slip Karyawan"), itemsGrid));
     }
 
     @Override
@@ -218,6 +225,16 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
                     () -> csvExporter.exportBankTransfer(reportUseCase.bankTransferRows(actor, runId))));
         }
 
+        if (actor.getRole().can(Permission.VIEW_PAYROLL_RESULTS)
+                && (currentRun.getStatus() == RunStatus.CALCULATED || currentRun.getStatus() == RunStatus.APPROVED)) {
+            Button aiAnalyzeBtn = new Button("Analisis Anomali (AI)", e -> runAiAnomalyAnalysis());
+            aiAnalyzeBtn.setId("run-ai-analyze");
+            aiAnalyzeBtn.addThemeVariants(ButtonVariant.LUMO_CONTRAST);
+            actions.add(aiAnalyzeBtn);
+        }
+
+        aiCard.setVisible(false);
+
         String periodTitle = "Run Payroll " + presenter.periodLabel(currentRun.getPeriodYear(), currentRun.getPeriodMonth());
         headerWrap.add(new PageHeader(
                 periodTitle,
@@ -249,6 +266,15 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
         statsWrap.add(cards);
 
         itemsGrid.setItems(items);
+    }
+
+    private void runAiAnomalyAnalysis() {
+        try {
+            String insight = aiAssistantUseCase.analyzePayrollRun(actor, runId);
+            aiCard.showResult("Analisis Anomali Run " + presenter.periodLabel(currentRun.getPeriodYear(), currentRun.getPeriodMonth()), insight);
+        } catch (DomainException ex) {
+            aiCard.showDisabledOrError(ex.getMessage());
+        }
     }
 
     private void startCalculation(Button calcBtn) {

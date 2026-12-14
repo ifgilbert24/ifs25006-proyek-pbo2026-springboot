@@ -35,5 +35,6 @@ public enum AuditAction {
     RUN_PAID,
     RUN_DELETED,
     BANK_EXPORTED,
-    RULES_UPDATED
+    RULES_UPDATED,
+    AI_ASSIST_USED
 }

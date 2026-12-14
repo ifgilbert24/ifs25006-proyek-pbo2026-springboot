@@ -21,6 +21,7 @@ import org.delcom.ifs25006springbootpayroll.framework.view.component.EmptyState;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.PageHeader;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.StatCard;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.StatusBadge;
+import org.delcom.ifs25006springbootpayroll.usecase.AiAssistantUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.PayslipUseCase;
 
 import java.time.Clock;
@@ -35,6 +36,7 @@ import java.util.List;
 public class PayslipsView extends VerticalLayout implements BeforeEnterObserver {
 
     private final PayslipUseCase payslipUseCase;
+    private final AiAssistantUseCase aiAssistantUseCase;
     private final IUserRepository userRepository;
     private final TokenSigner tokenSigner;
     private final AppConfig.AppSettings appSettings;
@@ -46,6 +48,7 @@ public class PayslipsView extends VerticalLayout implements BeforeEnterObserver 
 
     public PayslipsView(
             PayslipUseCase payslipUseCase,
+            AiAssistantUseCase aiAssistantUseCase,
             IUserRepository userRepository,
             TokenSigner tokenSigner,
             AppConfig.AppSettings appSettings,
@@ -53,6 +56,7 @@ public class PayslipsView extends VerticalLayout implements BeforeEnterObserver 
             Clock clock
     ) {
         this.payslipUseCase = payslipUseCase;
+        this.aiAssistantUseCase = aiAssistantUseCase;
         this.userRepository = userRepository;
         this.tokenSigner = tokenSigner;
         this.appSettings = appSettings;
@@ -101,7 +105,14 @@ public class PayslipsView extends VerticalLayout implements BeforeEnterObserver 
         listWrap.addClassName("pr-grid-cards");
         for (PayslipUseCase.PayslipEntry entry : slips) {
             Button openBtn = new Button("Buka & Cetak Slip",
-                    e -> new PayslipDialog(appSettings.companyName(), entry.run(), entry.item(), presenter).open());
+                    e -> new PayslipDialog(
+                            appSettings.companyName(),
+                            entry.run(),
+                            entry.item(),
+                            presenter,
+                            aiAssistantUseCase,
+                            actor
+                    ).open());
             openBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
             PageCard card = new PageCard(
                     StatusBadge.forRun(entry.run().getStatus()),

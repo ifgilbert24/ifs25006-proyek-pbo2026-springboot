@@ -23,6 +23,7 @@ import org.delcom.ifs25006springbootpayroll.domain.model.PeriodSummary;
 import org.delcom.ifs25006springbootpayroll.domain.model.PphRecapRow;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
 import org.delcom.ifs25006springbootpayroll.framework.auth.AuthSession;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.DonutChart;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.EmptyState;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.PageHeader;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.StatCard;
@@ -152,7 +153,20 @@ public class ReportsView extends VerticalLayout implements BeforeEnterObserver {
                 new StatCard("Biaya Perusahaan", presenter.rupiah(s.totalEmployerCost()), "Bruto + iuran pemberi kerja")
         );
         cards.addClassName("pr-grid-cards");
-        contentWrap.add(cards);
+        DonutChart chart = new DonutChart(
+                "Komposisi Biaya Payroll",
+                presenter.compactRupiah(s.totalGross()),
+                List.of(
+                        new DonutChart.Slice("Gaji Bersih (Neto)", Math.max(0L, s.totalNet()),
+                                presenter.rupiah(s.totalNet()), "var(--pr-primary)"),
+                        new DonutChart.Slice("Potongan & Iuran Karyawan", Math.max(0L, s.totalDeductions()),
+                                presenter.rupiah(s.totalDeductions()), "var(--pr-status-calc-fg)"),
+                        new DonutChart.Slice("PPh 21", Math.max(0L, s.totalPph21()),
+                                presenter.rupiah(s.totalPph21()), "var(--pr-status-approved-fg)")
+                )
+        );
+        chart.getStyle().set("margin-top", "1rem");
+        contentWrap.add(cards, chart);
     }
 
     private void renderDepartmentTab(int runId) {

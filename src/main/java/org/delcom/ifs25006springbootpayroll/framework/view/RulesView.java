@@ -23,8 +23,10 @@ import org.delcom.ifs25006springbootpayroll.domain.model.RuleEntry;
 import org.delcom.ifs25006springbootpayroll.domain.model.TerRate;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
 import org.delcom.ifs25006springbootpayroll.framework.auth.AuthSession;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.AiInsightCard;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.PageHeader;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.UiHelpers;
+import org.delcom.ifs25006springbootpayroll.usecase.AiAssistantUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.RuleUseCase;
 
 import java.time.Clock;
@@ -38,11 +40,13 @@ import java.time.LocalDate;
 public class RulesView extends VerticalLayout implements BeforeEnterObserver {
 
     private final RuleUseCase ruleUseCase;
+    private final AiAssistantUseCase aiAssistantUseCase;
     private final IUserRepository userRepository;
     private final TokenSigner tokenSigner;
     private final PayrollPresenter presenter;
     private final Clock clock;
 
+    private final Button simBtn = new Button("Simulasikan Dampak (AI)");
     private final Button addBtn = new Button("Tambah Versi Aturan");
     private final Grid<RuleEntry> ruleGrid = new Grid<>(RuleEntry.class, false);
     private final Select<String> terCatSelect = new Select<>();
@@ -51,12 +55,14 @@ public class RulesView extends VerticalLayout implements BeforeEnterObserver {
 
     public RulesView(
             RuleUseCase ruleUseCase,
+            AiAssistantUseCase aiAssistantUseCase,
             IUserRepository userRepository,
             TokenSigner tokenSigner,
             PayrollPresenter presenter,
             Clock clock
     ) {
         this.ruleUseCase = ruleUseCase;
+        this.aiAssistantUseCase = aiAssistantUseCase;
         this.userRepository = userRepository;
         this.tokenSigner = tokenSigner;
         this.presenter = presenter;
@@ -66,10 +72,14 @@ public class RulesView extends VerticalLayout implements BeforeEnterObserver {
         setSpacing(true);
         setWidthFull();
 
+        simBtn.setId("rule-ai-simulate");
+        simBtn.addThemeVariants(ButtonVariant.LUMO_CONTRAST);
+        simBtn.addClickListener(e -> openSimulateDialog());
+
         addBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
         addBtn.addClickListener(e -> openAddVersionDialog());
 
-        add(new PageHeader("Aturan Regulasi Payroll", "Tarif PTKP, BPJS, lembur, dan tabel TER berversi.", addBtn));
+        add(new PageHeader("Aturan Regulasi Payroll", "Tarif PTKP, BPJS, lembur, dan tabel TER berversi.", simBtn, addBtn));
 
         ruleGrid.addColumn(RuleEntry::code).setHeader("Kode Aturan").setAutoWidth(true);
         ruleGrid.addColumn(RuleEntry::value).setHeader("Nilai").setAutoWidth(true);
@@ -142,6 +152,34 @@ public class RulesView extends VerticalLayout implements BeforeEnterObserver {
         });
         save.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
         d.getFooter().add(cancel, save);
+        d.open();
+    }
+
+    private void openSimulateDialog() {
+        Dialog d = new Dialog();
+        d.setHeaderTitle("Simulasi Dampak Perubahan Aturan (AI)");
+        d.setWidth("min(680px, 95vw)");
+
+        TextField code = new TextField("Kode Aturan (misal MINIMUM_WAGE atau BPJS_KES_CAP)");
+        code.setWidthFull();
+        TextField oldVal = new TextField("Nilai Saat Ini");
+        oldVal.setWidthFull();
+        TextField newVal = new TextField("Usulan Nilai Baru");
+        newVal.setWidthFull();
+
+        AiInsightCard insightCard = new AiInsightCard("Estimasi Dampak Aturan");
+        Button analyzeBtn = new Button("Analisis Dampak (AI)", e -> {
+            try {
+                String res = aiAssistantUseCase.explainRuleImpact(actor, code.getValue(), oldVal.getValue(), newVal.getValue());
+                insightCard.showResult("Estimasi Dampak " + code.getValue().trim(), res);
+            } catch (DomainException ex) {
+                insightCard.showDisabledOrError(ex.getMessage());
+            }
+        });
+        analyzeBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+
+        d.add(new VerticalLayout(code, oldVal, newVal, insightCard));
+        d.getFooter().add(new Button("Tutup", e -> d.close()), analyzeBtn);
         d.open();
     }
 }

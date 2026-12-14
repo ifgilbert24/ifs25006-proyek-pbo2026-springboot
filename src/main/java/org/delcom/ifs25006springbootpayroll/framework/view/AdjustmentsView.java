@@ -10,6 +10,7 @@ import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.select.Select;
+import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
@@ -24,6 +25,7 @@ import org.delcom.ifs25006springbootpayroll.domain.entity.EmployeeStatus;
 import org.delcom.ifs25006springbootpayroll.domain.entity.PayrollRun;
 import org.delcom.ifs25006springbootpayroll.domain.entity.User;
 import org.delcom.ifs25006springbootpayroll.domain.exception.DomainException;
+import org.delcom.ifs25006springbootpayroll.domain.model.AdjustmentDraft;
 import org.delcom.ifs25006springbootpayroll.domain.model.EmployeeFilter;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IPayrollRepository;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
@@ -33,11 +35,13 @@ import org.delcom.ifs25006springbootpayroll.framework.view.component.MoneyField;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.PageHeader;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.UiHelpers;
 import org.delcom.ifs25006springbootpayroll.usecase.AdjustmentUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.AiAssistantUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.EmployeeUseCase;
 
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -52,6 +56,7 @@ public class AdjustmentsView extends VerticalLayout implements BeforeEnterObserv
 
     private final AdjustmentUseCase adjustmentUseCase;
     private final EmployeeUseCase employeeUseCase;
+    private final AiAssistantUseCase aiAssistantUseCase;
     private final IPayrollRepository payrollRepository;
     private final IUserRepository userRepository;
     private final TokenSigner tokenSigner;
@@ -60,6 +65,7 @@ public class AdjustmentsView extends VerticalLayout implements BeforeEnterObserv
     private final Select<Integer> yearSelect = new Select<>();
     private final Select<Integer> monthSelect = new Select<>();
     private final Div lockedBanner = new Div();
+    private final Button aiImportBtn = new Button("Impor Teks (AI)");
     private final Button addBtn = new Button("Tambah Penyesuaian");
     private final Grid<Adjustment> grid = new Grid<>(Adjustment.class, false);
     private Map<Integer, Employee> empById = Map.of();
@@ -69,6 +75,7 @@ public class AdjustmentsView extends VerticalLayout implements BeforeEnterObserv
     public AdjustmentsView(
             AdjustmentUseCase adjustmentUseCase,
             EmployeeUseCase employeeUseCase,
+            AiAssistantUseCase aiAssistantUseCase,
             IPayrollRepository payrollRepository,
             IUserRepository userRepository,
             TokenSigner tokenSigner,
@@ -77,6 +84,7 @@ public class AdjustmentsView extends VerticalLayout implements BeforeEnterObserv
     ) {
         this.adjustmentUseCase = adjustmentUseCase;
         this.employeeUseCase = employeeUseCase;
+        this.aiAssistantUseCase = aiAssistantUseCase;
         this.payrollRepository = payrollRepository;
         this.userRepository = userRepository;
         this.tokenSigner = tokenSigner;
@@ -99,11 +107,15 @@ public class AdjustmentsView extends VerticalLayout implements BeforeEnterObserv
         yearSelect.addValueChangeListener(e -> loadPeriod());
         monthSelect.addValueChangeListener(e -> loadPeriod());
 
+        aiImportBtn.setId("adjustment-ai-import");
+        aiImportBtn.addThemeVariants(ButtonVariant.LUMO_CONTRAST);
+        aiImportBtn.addClickListener(e -> openAiImportDialog());
+
         addBtn.setId("adjustment-add");
         addBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
         addBtn.addClickListener(e -> openDialog(null));
 
-        add(new PageHeader("Penyesuaian Bulanan", "Tambah bonus, THR, reimburse, atau potongan karyawan.", addBtn));
+        add(new PageHeader("Penyesuaian Bulanan", "Tambah bonus, THR, reimburse, atau potongan karyawan.", aiImportBtn, addBtn));
 
         lockedBanner.addClassName("pr-banner");
         lockedBanner.addClassName("pr-banner-warn");
@@ -150,6 +162,7 @@ public class AdjustmentsView extends VerticalLayout implements BeforeEnterObserv
         Optional<PayrollRun> runOpt = payrollRepository.findByPeriod(year, month);
         locked = runOpt.isPresent() && runOpt.get().getStatus().isLocked();
         lockedBanner.setVisible(locked);
+        aiImportBtn.setEnabled(!locked);
         addBtn.setEnabled(!locked);
 
         List<Employee> allEmps = employeeUseCase.search(actor, new EmployeeFilter(null, null, null), 0, 500);
@@ -258,5 +271,70 @@ public class AdjustmentsView extends VerticalLayout implements BeforeEnterObserv
                     }
                 }
         ).open();
+    }
+
+    private void openAiImportDialog() {
+        Dialog d = new Dialog();
+        d.setHeaderTitle("Impor Penyesuaian dari Catatan Teks (AI)");
+        d.setWidth("min(760px, 95vw)");
+
+        TextArea notesArea = new TextArea("Tempel catatan bonus/potongan (pakai nomor karyawan seperti EMP-0001)");
+        notesArea.setWidthFull();
+        notesArea.setMinHeight("130px");
+        notesArea.setPlaceholder("EMP-0001 bonus proyek 1500000 kena pajak; EMP-0002 potongan kasbon 300000");
+
+        Grid<AdjustmentDraft> previewGrid = new Grid<>(AdjustmentDraft.class, false);
+        previewGrid.addColumn(AdjustmentDraft::employeeNo).setHeader("Nomor").setAutoWidth(true);
+        previewGrid.addColumn(a -> a.kind() == AdjustmentKind.EARNING ? "Penambahan" : "Potongan").setHeader("Jenis");
+        previewGrid.addColumn(AdjustmentDraft::name).setHeader("Keterangan").setFlexGrow(1);
+        previewGrid.addColumn(a -> presenter.rupiah(a.amount())).setHeader("Jumlah");
+        previewGrid.addColumn(a -> a.taxable() ? "Ya" : "Tidak").setHeader("Kena Pajak");
+        previewGrid.setAllRowsVisible(true);
+        previewGrid.setVisible(false);
+
+        List<AdjustmentDraft> draftsHolder = new ArrayList<>();
+        Button saveAllBtn = new Button("Simpan Draf Terpilih");
+        saveAllBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        saveAllBtn.setEnabled(false);
+
+        Button parseBtn = new Button("Ekstrak Draf (AI)", e -> {
+            try {
+                List<AdjustmentDraft> parsed = aiAssistantUseCase.parseAdjustmentNotes(actor, notesArea.getValue());
+                draftsHolder.clear();
+                draftsHolder.addAll(parsed);
+                previewGrid.setItems(parsed);
+                previewGrid.setVisible(!parsed.isEmpty());
+                saveAllBtn.setEnabled(!parsed.isEmpty());
+                UiHelpers.notifySuccess("Ditemukan " + parsed.size() + " draf penyesuaian untuk ditinjau.");
+            } catch (DomainException ex) {
+                UiHelpers.notifyError(ex.getMessage());
+            }
+        });
+        parseBtn.addThemeVariants(ButtonVariant.LUMO_CONTRAST);
+
+        saveAllBtn.addClickListener(e -> {
+            Map<String, Employee> byNo = empById.values().stream()
+                    .collect(Collectors.toMap(emp -> emp.getEmployeeNo().toUpperCase(), emp -> emp, (a, b) -> a));
+            int saved = 0;
+            try {
+                for (AdjustmentDraft draft : draftsHolder) {
+                    Employee emp = byNo.get(draft.employeeNo().toUpperCase());
+                    if (emp != null && draft.amount() > 0 && !draft.name().isBlank()) {
+                        adjustmentUseCase.add(actor, emp.getId(), yearSelect.getValue(), monthSelect.getValue(),
+                                draft.kind(), draft.name(), draft.amount(), draft.taxable(), draft.note());
+                        saved++;
+                    }
+                }
+                d.close();
+                loadPeriod();
+                UiHelpers.notifySuccess("Berhasil menyimpan " + saved + " penyesuaian.");
+            } catch (DomainException ex) {
+                UiHelpers.notifyError(ex.getMessage());
+            }
+        });
+
+        d.add(new VerticalLayout(notesArea, parseBtn, previewGrid));
+        d.getFooter().add(new Button("Batal", e -> d.close()), saveAllBtn);
+        d.open();
     }
 }

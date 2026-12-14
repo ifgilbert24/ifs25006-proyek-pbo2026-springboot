@@ -13,6 +13,10 @@ import org.delcom.ifs25006springbootpayroll.domain.entity.LineKind;
 import org.delcom.ifs25006springbootpayroll.domain.entity.PayrollItem;
 import org.delcom.ifs25006springbootpayroll.domain.entity.PayrollLine;
 import org.delcom.ifs25006springbootpayroll.domain.entity.PayrollRun;
+import org.delcom.ifs25006springbootpayroll.domain.entity.User;
+import org.delcom.ifs25006springbootpayroll.domain.exception.DomainException;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.AiInsightCard;
+import org.delcom.ifs25006springbootpayroll.usecase.AiAssistantUseCase;
 
 import java.util.List;
 
@@ -27,6 +31,17 @@ public class PayslipDialog extends Dialog {
             PayrollItem item,
             PayrollPresenter presenter
     ) {
+        this(companyName, run, item, presenter, null, null);
+    }
+
+    public PayslipDialog(
+            String companyName,
+            PayrollRun run,
+            PayrollItem item,
+            PayrollPresenter presenter,
+            AiAssistantUseCase aiAssistantUseCase,
+            User actor
+    ) {
         setHeaderTitle("Slip Gaji " + presenter.periodLabel(run.getPeriodYear(), run.getPeriodMonth()));
         setWidth("min(760px, 95vw)");
         setCloseOnEsc(true);
@@ -34,14 +49,29 @@ public class PayslipDialog extends Dialog {
         Div sheet = new Div();
         sheet.addClassName("pr-payslip-sheet");
 
+        Div kop = new Div();
+        kop.getStyle()
+                .set("display", "flex")
+                .set("justify-content", "space-between")
+                .set("align-items", "flex-start")
+                .set("flex-wrap", "wrap")
+                .set("gap", "0.5rem")
+                .set("padding-bottom", "0.75rem")
+                .set("margin-bottom", "0.75rem")
+                .set("border-bottom", "2px solid var(--pr-border)");
         H2 company = new H2(companyName);
+        Span periodTag = new Span("SLIP GAJI RESMI | " + presenter.periodLabel(run.getPeriodYear(), run.getPeriodMonth()));
+        periodTag.addClassName("pr-badge");
+        periodTag.addClassName("pr-badge-approved");
+        kop.add(company, periodTag);
+
         Paragraph empInfo = new Paragraph(
                 item.getEmployeeNo() + " | " + item.getEmployeeName()
                         + " | " + item.getDepartmentName() + " - " + item.getPositionTitle()
                         + " | PTKP " + item.getPtkpStatus().label()
         );
         empInfo.addClassName("pr-small");
-        sheet.add(company, empInfo);
+        sheet.add(kop, empInfo);
 
         List<PayrollLine> earnings = item.getLines().stream().filter(l -> l.kind() == LineKind.EARNING).toList();
         List<PayrollLine> deductions = item.getLines().stream().filter(l -> l.kind() == LineKind.DEDUCTION).toList();
@@ -79,7 +109,34 @@ public class PayslipDialog extends Dialog {
                     buildLinesTable(employer, presenter, "Total Kontribusi Perusahaan", totalEr, false));
         }
 
-        add(sheet);
+        Paragraph signatureNote = new Paragraph("Dokumen ini diterbitkan secara elektronik oleh Sistem Penggajian "
+                + companyName + " dan sah tanpa tanda tangan basah.");
+        signatureNote.addClassName("pr-small");
+        signatureNote.getStyle()
+                .set("margin-top", "1rem")
+                .set("padding-top", "0.75rem")
+                .set("border-top", "1px dashed var(--pr-border)");
+        sheet.add(signatureNote);
+
+        AiInsightCard aiCard = new AiInsightCard("Penjelasan Slip Gaji");
+        aiCard.getStyle().set("margin-top", "0.75rem");
+
+        add(sheet, aiCard);
+
+        if (aiAssistantUseCase != null && actor != null) {
+            Button explainBtn = new Button("Jelaskan Slip Ini (AI)", e -> {
+                try {
+                    String explanation = aiAssistantUseCase.explainPayslip(actor, item.getId());
+                    aiCard.showResult("Penjelasan Slip Gaji", explanation);
+                } catch (DomainException ex) {
+                    aiCard.showDisabledOrError(ex.getMessage());
+                }
+            });
+            explainBtn.setId("payslip-ai-explain");
+            explainBtn.addClassName("pr-no-print");
+            explainBtn.addThemeVariants(ButtonVariant.LUMO_CONTRAST);
+            getFooter().add(explainBtn);
+        }
 
         Button printBtn = new Button("Cetak Slip", e ->
                 getUI().ifPresent(ui -> ui.getPage().executeJs("window.print()")));
