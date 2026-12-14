@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: ifs25006-proyek-pbo2026-springboot-test
+  datasource:
+    url: jdbc:h2:mem:pbo2026_payroll_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  sql:
+    init:
+      mode: never
+
+app:
+  company-name: PT Uji Penggajian Nusantara
+  root-username: admin
+  root-password: AdminPayroll2026
+  upload-dir: target/test-uploads
+  cookie-secret: test-cookie-secret-minimum-32-bytes-long-key
+  cookie-secure: false
+  data-enc-key: ""
+  require-encryption: false
+  csv-delimiter: ";"
