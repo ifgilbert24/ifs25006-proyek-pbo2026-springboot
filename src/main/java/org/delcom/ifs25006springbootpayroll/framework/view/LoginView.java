@@ -5,8 +5,13 @@ import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H1;
+import com.vaadin.flow.component.html.H2;
+import com.vaadin.flow.component.html.ListItem;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.html.UnorderedList;
+import com.vaadin.flow.component.icon.Icon;
+import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.component.textfield.TextField;
@@ -26,7 +31,7 @@ import org.delcom.ifs25006springbootpayroll.framework.view.component.UiHelpers;
 import org.delcom.ifs25006springbootpayroll.usecase.AuthUseCase;
 
 /**
- * Halaman masuk pengguna dengan autentikasi berbasis kata sandi bersalt dan pesan gagal generik.
+ * Halaman masuk pengguna dua kolom dengan panel hero merek dan autentikasi berbasis kata sandi bersalt.
  */
 @Route("login")
 @PageTitle("Masuk - Sistem Penggajian")
@@ -57,6 +62,12 @@ public class LoginView extends Div implements BeforeEnterObserver {
         getElement().setAttribute("role", "main");
         addAttachListener(e -> ThemeToggle.syncThemeOnAttach(this));
 
+        Div hero = buildAuthHero(
+                appSettings.companyName(),
+                "Penggajian modern yang rapi, terverifikasi, dan patuh regulasi Indonesia.",
+                "Perhitungan PPh 21 TER, BPJS, lembur Kepnaker, dan persetujuan maker-checker dalam satu alur."
+        );
+
         Div card = new Div();
         card.addClassName("pr-login-card");
 
@@ -68,8 +79,8 @@ public class LoginView extends Div implements BeforeEnterObserver {
         Div brandRow = new Div(brandMark, title);
         brandRow.addClassName("pr-auth-brand");
 
-        Paragraph company = new Paragraph(appSettings.companyName());
-        company.addClassName("pr-small");
+        Paragraph subtitle = new Paragraph("Masuk untuk mengelola atau melihat slip gaji Anda.");
+        subtitle.addClassName("pr-small");
 
         usernameField.setId("login-username");
         usernameField.setWidthFull();
@@ -98,12 +109,53 @@ public class LoginView extends Div implements BeforeEnterObserver {
         RouterLink registerLink = new RouterLink("Daftar akun baru", RegisterView.class);
         registerLink.setId("login-register-link");
 
-        VerticalLayout form = new VerticalLayout(brandRow, company, errorBanner, usernameField, passwordField, submitBtn, registerLink);
+        VerticalLayout form = new VerticalLayout(brandRow, subtitle, errorBanner, usernameField, passwordField, submitBtn, registerLink);
         form.setPadding(false);
         form.setSpacing(true);
         form.setWidthFull();
         card.add(form);
-        add(card);
+
+        Div grid = new Div(hero, card);
+        grid.addClassName("pr-auth-grid");
+        add(grid);
+    }
+
+    static Div buildAuthHero(String companyName, String headline, String subline) {
+        Div hero = new Div();
+        hero.addClassName("pr-auth-hero");
+
+        Span pill = new Span(companyName);
+        pill.getStyle()
+                .set("display", "inline-flex")
+                .set("padding", "0.2rem 0.65rem")
+                .set("border-radius", "999px")
+                .set("background", "rgba(255,255,255,0.16)")
+                .set("font-size", "0.8125rem")
+                .set("font-weight", "600")
+                .set("width", "fit-content");
+
+        H2 heroTitle = new H2(headline);
+        Paragraph heroSub = new Paragraph(subline);
+        heroSub.addClassName("pr-auth-hero-sub");
+
+        UnorderedList bullets = new UnorderedList(
+                heroBullet("PPh 21 TER dan rekonsiliasi Desember deterministik"),
+                heroBullet("Persetujuan maker-checker HR dan Keuangan"),
+                heroBullet("Audit append-only serta asisten AI tanpa kebocoran PII")
+        );
+        bullets.addClassName("pr-auth-bullets");
+
+        Div top = new Div(pill, heroTitle, heroSub);
+        top.getStyle().set("display", "flex").set("flex-direction", "column").set("gap", "0.75rem");
+        hero.add(top, bullets);
+        return hero;
+    }
+
+    private static ListItem heroBullet(String text) {
+        Icon check = VaadinIcon.CHECK_CIRCLE_O.create();
+        check.setSize("16px");
+        check.getElement().setAttribute("aria-hidden", "true");
+        return new ListItem(check, new Span(text));
     }
 
     @Override

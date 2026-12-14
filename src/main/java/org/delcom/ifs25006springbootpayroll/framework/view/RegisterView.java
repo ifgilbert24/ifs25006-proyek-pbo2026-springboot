@@ -10,6 +10,7 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.data.value.ValueChangeMode;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.PageTitle;
@@ -26,7 +27,7 @@ import org.delcom.ifs25006springbootpayroll.framework.view.component.UiHelpers;
 import org.delcom.ifs25006springbootpayroll.usecase.AuthUseCase;
 
 /**
- * Halaman pendaftaran akun karyawan mandiri pada rute publik /register.
+ * Halaman pendaftaran akun karyawan mandiri dua kolom dengan indikator kekuatan kata sandi.
  */
 @Route("register")
 @PageTitle("Daftar - Sistem Penggajian")
@@ -40,6 +41,8 @@ public class RegisterView extends Div implements BeforeEnterObserver {
     private final TextField fullNameField = new TextField("Nama Lengkap");
     private final TextField usernameField = new TextField("Username");
     private final PasswordField passwordField = new PasswordField("Kata Sandi");
+    private final Div pwdFill = new Div();
+    private final Span pwdLabel = new Span("Kekuatan: belum diisi");
     private final Button submitBtn = new Button("Daftar");
     private final Paragraph errorBanner = new Paragraph();
 
@@ -57,6 +60,12 @@ public class RegisterView extends Div implements BeforeEnterObserver {
         addClassName("pr-login-shell");
         getElement().setAttribute("role", "main");
         addAttachListener(e -> ThemeToggle.syncThemeOnAttach(this));
+
+        Div hero = LoginView.buildAuthHero(
+                appSettings.companyName(),
+                "Akses slip gaji dan ringkasan pajak Anda dengan aman.",
+                "Buat akun karyawan mandiri untuk melihat slip bulanan dan ringkasan penghasilan tahunan."
+        );
 
         Div card = new Div();
         card.addClassName("pr-login-card");
@@ -89,8 +98,18 @@ public class RegisterView extends Div implements BeforeEnterObserver {
         passwordField.setRequired(true);
         passwordField.setHelperText("Minimal 8 karakter, berisi huruf dan angka.");
         passwordField.setRevealButtonVisible(true);
+        passwordField.setValueChangeMode(ValueChangeMode.EAGER);
         passwordField.getElement().setAttribute("autocomplete", "new-password");
         UiHelpers.setInnerInputId(passwordField, "register-password-input");
+
+        pwdFill.addClassName("pr-pwd-fill");
+        pwdFill.setWidth("0%");
+        Div pwdBar = new Div(pwdFill);
+        pwdBar.addClassName("pr-pwd-bar");
+        Div pwdMeter = new Div(pwdBar, pwdLabel);
+        pwdMeter.addClassName("pr-pwd-meter");
+        pwdMeter.setWidthFull();
+        passwordField.addValueChangeListener(e -> updatePasswordStrength(e.getValue()));
 
         errorBanner.addClassName("pr-banner");
         errorBanner.addClassName("pr-banner-error");
@@ -113,6 +132,7 @@ public class RegisterView extends Div implements BeforeEnterObserver {
                 fullNameField,
                 usernameField,
                 passwordField,
+                pwdMeter,
                 submitBtn,
                 loginLink
         );
@@ -120,7 +140,46 @@ public class RegisterView extends Div implements BeforeEnterObserver {
         form.setSpacing(true);
         form.setWidthFull();
         card.add(form);
-        add(card);
+
+        Div grid = new Div(hero, card);
+        grid.addClassName("pr-auth-grid");
+        add(grid);
+    }
+
+    private void updatePasswordStrength(String value) {
+        String pwd = value == null ? "" : value;
+        if (pwd.isEmpty()) {
+            pwdFill.setWidth("0%");
+            pwdLabel.setText("Kekuatan: belum diisi");
+            return;
+        }
+        int score = 0;
+        if (pwd.length() >= 8) {
+            score++;
+        }
+        if (pwd.matches(".*[A-Za-z].*") && pwd.matches(".*[0-9].*")) {
+            score++;
+        }
+        if (pwd.length() >= 12 || pwd.matches(".*[^A-Za-z0-9].*")) {
+            score++;
+        }
+        switch (score) {
+            case 0, 1 -> {
+                pwdFill.setWidth("33%");
+                pwdFill.getStyle().set("background-color", "var(--pr-danger-fg)");
+                pwdLabel.setText("Kekuatan: Lemah");
+            }
+            case 2 -> {
+                pwdFill.setWidth("68%");
+                pwdFill.getStyle().set("background-color", "var(--pr-status-calc-fg)");
+                pwdLabel.setText("Kekuatan: Cukup");
+            }
+            default -> {
+                pwdFill.setWidth("100%");
+                pwdFill.getStyle().set("background-color", "var(--pr-status-paid-fg)");
+                pwdLabel.setText("Kekuatan: Kuat");
+            }
+        }
     }
 
     @Override

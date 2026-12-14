@@ -2,6 +2,8 @@ package org.delcom.ifs25006springbootpayroll.framework.view;
 
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.HasElement;
+import com.vaadin.flow.component.Key;
+import com.vaadin.flow.component.KeyModifier;
 import com.vaadin.flow.component.applayout.AppLayout;
 import com.vaadin.flow.component.applayout.DrawerToggle;
 import com.vaadin.flow.component.button.Button;
@@ -11,6 +13,8 @@ import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Nav;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.icon.Icon;
+import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.router.AfterNavigationEvent;
@@ -21,20 +25,30 @@ import com.vaadin.flow.router.RouterLink;
 import org.delcom.ifs25006springbootpayroll.adapter.presenter.PayrollPresenter;
 import org.delcom.ifs25006springbootpayroll.adapter.security.TokenSigner;
 import org.delcom.ifs25006springbootpayroll.config.AppConfig;
+import org.delcom.ifs25006springbootpayroll.domain.entity.PayrollRun;
+import org.delcom.ifs25006springbootpayroll.domain.entity.Permission;
 import org.delcom.ifs25006springbootpayroll.domain.entity.Role;
 import org.delcom.ifs25006springbootpayroll.domain.entity.User;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
 import org.delcom.ifs25006springbootpayroll.framework.auth.AuthSession;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.Avatar;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.CommandPalette;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.StatusBadge;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.ThemeToggle;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.UiHelpers;
+import org.delcom.ifs25006springbootpayroll.usecase.EmployeeUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.PayrollUseCase;
 
+import java.time.Clock;
+import java.time.YearMonth;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
 /**
- * Tata letak utama aplikasi berbasis AppLayout dengan kontrol akses rute dan navigasi per peran.
+ * Tata letak utama aplikasi berbasis AppLayout dengan sidebar ikon, pencarian cepat, chip periode, dan kontrol peran.
  */
 public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterNavigationObserver {
 
@@ -58,24 +72,36 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
     private final TokenSigner tokenSigner;
     private final AppConfig.AppSettings appSettings;
     private final PayrollPresenter presenter;
+    private final PayrollUseCase payrollUseCase;
+    private final Clock clock;
 
     private final Map<String, RouterLink> navLinks = new LinkedHashMap<>();
     private final Map<String, RouterLink> mobileLinks = new LinkedHashMap<>();
     private final Div drawerContainer = new Div();
+    private final Div periodChip = new Div();
+    private final Div avatarSlot = new Div();
     private final Span userBadge = new Span();
     private final Nav mobileNav = new Nav();
+    private final CommandPalette commandPalette;
     private Role builtForRole;
+    private User activeUser;
 
     public MainLayout(
             IUserRepository userRepository,
             TokenSigner tokenSigner,
             AppConfig.AppSettings appSettings,
-            PayrollPresenter presenter
+            PayrollPresenter presenter,
+            EmployeeUseCase employeeUseCase,
+            PayrollUseCase payrollUseCase,
+            Clock clock
     ) {
         this.userRepository = userRepository;
         this.tokenSigner = tokenSigner;
         this.appSettings = appSettings;
         this.presenter = presenter;
+        this.payrollUseCase = payrollUseCase;
+        this.clock = clock;
+        this.commandPalette = new CommandPalette(employeeUseCase, payrollUseCase, presenter);
 
         setPrimarySection(Section.DRAWER);
 
@@ -86,17 +112,37 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
         DrawerToggle toggle = new DrawerToggle();
         toggle.setAriaLabel("Buka atau tutup menu navigasi");
 
+        Span brandMark = new Span("PG");
+        brandMark.addClassName("pr-auth-mark");
+        brandMark.getStyle().set("width", "1.9rem").set("height", "1.9rem").set("font-size", "0.85rem");
+        brandMark.getElement().setAttribute("aria-hidden", "true");
+
         Span appTitle = new Span("Sistem Penggajian");
         appTitle.addClassName("pr-brand-title");
 
         Span companyPill = new Span(appSettings.companyName());
         companyPill.addClassName("pr-company-pill");
 
-        Div leftBrand = new Div(skipLink, toggle, appTitle, companyPill);
+        Div leftBrand = new Div(skipLink, toggle, brandMark, appTitle, companyPill);
         leftBrand.addClassName("pr-brand-wrap");
 
+        periodChip.addClassName("pr-period-chip");
+        periodChip.setVisible(false);
+
+        Button searchBtn = new Button("Cari", VaadinIcon.SEARCH.create(), e -> {
+            if (activeUser != null) {
+                commandPalette.openFor(activeUser);
+            }
+        });
+        searchBtn.setId("cmd-palette-btn");
+        searchBtn.setAriaLabel("Buka pencarian cepat (Ctrl+K)");
+        searchBtn.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_TERTIARY);
+        searchBtn.addClickShortcut(Key.KEY_K, KeyModifier.CONTROL);
+
         userBadge.addClassName("pr-small");
-        Button logoutBtn = new Button("Keluar", e -> {
+        userBadge.addClassName("pr-user-label");
+
+        Button logoutBtn = new Button("Keluar", VaadinIcon.SIGN_OUT.create(), e -> {
             AuthSession.logout(appSettings);
             getUI().ifPresent(ui -> ui.navigate("login"));
         });
@@ -105,7 +151,7 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
 
         ThemeToggle themeToggle = new ThemeToggle();
 
-        HorizontalLayout userActions = new HorizontalLayout(userBadge, themeToggle, logoutBtn);
+        HorizontalLayout userActions = new HorizontalLayout(periodChip, searchBtn, avatarSlot, userBadge, themeToggle, logoutBtn);
         userActions.setAlignItems(FlexComponent.Alignment.CENTER);
         userActions.setSpacing(true);
 
@@ -116,16 +162,35 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
         navbar.setWidthFull();
         addToNavbar(navbar);
 
+        Button collapseBtn = new Button("Ciutkan Menu", VaadinIcon.ANGLE_DOUBLE_LEFT.create());
+        collapseBtn.setId("sidebar-collapse-toggle");
+        collapseBtn.setAriaLabel("Ciutkan atau lebarkan sidebar");
+        collapseBtn.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_TERTIARY);
+        collapseBtn.setWidthFull();
+        collapseBtn.addClickListener(e -> getElement().executeJs(
+                "const cls = 'pr-sidebar-collapsed';"
+                        + "const on = document.documentElement.classList.toggle(cls);"
+                        + "try { localStorage.setItem('pr-sidebar', on ? 'collapsed' : 'expanded'); } catch (err) {}"
+        ));
+
         drawerContainer.addClassName("pr-drawer-content");
+        Div drawerShell = new Div(drawerContainer, collapseBtn);
+        drawerShell.getStyle().set("display", "flex").set("flex-direction", "column").set("justify-content", "space-between").set("min-height", "100%").set("padding-bottom", "0.75rem");
+
         Nav drawerNav = new Nav();
         drawerNav.setAriaLabel("Navigasi utama");
-        drawerNav.add(drawerContainer);
+        drawerNav.add(drawerShell);
         addToDrawer(drawerNav);
 
         mobileNav.addClassName("pr-bottom-nav");
         mobileNav.setAriaLabel("Navigasi seluler");
         mobileNav.setVisible(false);
         addToNavbar(true, mobileNav);
+
+        addAttachListener(e -> getElement().executeJs(
+                "try { if (localStorage.getItem('pr-sidebar') === 'collapsed') "
+                        + "document.documentElement.classList.add('pr-sidebar-collapsed'); } catch (err) {}"
+        ));
     }
 
     @Override
@@ -136,7 +201,9 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
             return;
         }
         User user = current.get();
+        this.activeUser = user;
         rebuildNavigationIfNeeded(user);
+        refreshPeriodChip(user);
 
         String path = event.getLocation().getPath();
         if (user.isMustChangePassword() && !"profile".equals(path)) {
@@ -174,8 +241,30 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
         }
     }
 
+    private void refreshPeriodChip(User user) {
+        periodChip.removeAll();
+        if (!user.getRole().can(Permission.VIEW_PAYROLL_RESULTS)) {
+            periodChip.setVisible(false);
+            return;
+        }
+        List<PayrollRun> runs = payrollUseCase.listRuns(user);
+        YearMonth now = YearMonth.now(clock);
+        if (runs.isEmpty()) {
+            periodChip.add(new Span("Periode " + presenter.periodLabel(now.getYear(), now.getMonthValue())));
+        } else {
+            PayrollRun latest = runs.getFirst();
+            periodChip.add(
+                    new Span(presenter.periodLabel(latest.getPeriodYear(), latest.getPeriodMonth())),
+                    StatusBadge.forRun(latest.getStatus())
+            );
+        }
+        periodChip.setVisible(true);
+    }
+
     private void rebuildNavigationIfNeeded(User user) {
         userBadge.setText(user.getFullName() + " (" + presenter.roleLabel(user.getRole()) + ")");
+        avatarSlot.removeAll();
+        avatarSlot.add(new Avatar(user.getFullName()));
         if (builtForRole == user.getRole()) {
             return;
         }
@@ -187,13 +276,13 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
 
         Role role = user.getRole();
 
-        addNavGroup("Beranda", Map.of("", "Beranda"), role);
+        addNavGroup("Beranda", Map.of("", "Beranda"));
 
         if (role == Role.HR) {
             Map<String, String> empMenu = new LinkedHashMap<>();
             empMenu.put("employees", "Karyawan");
             empMenu.put("departments", "Departemen");
-            addNavGroup("Karyawan", empMenu, role);
+            addNavGroup("Karyawan", empMenu);
         }
 
         if (role == Role.HR || role == Role.FINANCE) {
@@ -204,13 +293,13 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
             }
             payrollMenu.put("payroll", "Run Payroll");
             payrollMenu.put("reports", "Laporan");
-            addNavGroup("Payroll", payrollMenu, role);
+            addNavGroup("Payroll", payrollMenu);
         }
 
         Map<String, String> accountMenu = new LinkedHashMap<>();
         accountMenu.put("my-payslips", "Slip Saya");
         accountMenu.put("profile", "Profil");
-        addNavGroup("Akun", accountMenu, role);
+        addNavGroup("Akun", accountMenu);
 
         if (role == Role.ADMIN || role == Role.HR || role == Role.FINANCE) {
             Map<String, String> adminMenu = new LinkedHashMap<>();
@@ -221,7 +310,7 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
             if (role == Role.ADMIN || role == Role.FINANCE) {
                 adminMenu.put("audit", "Audit Log");
             }
-            addNavGroup("Admin", adminMenu, role);
+            addNavGroup("Admin", adminMenu);
         }
 
         boolean isEmployeeOnly = role == Role.EMPLOYEE;
@@ -233,7 +322,7 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
         }
     }
 
-    private void addNavGroup(String title, Map<String, String> items, Role role) {
+    private void addNavGroup(String title, Map<String, String> items) {
         H2 heading = new H2(title);
         heading.addClassName("pr-nav-group-title");
         drawerContainer.add(heading);
@@ -253,9 +342,33 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
 
     private RouterLink createRouteLink(String route, String label) {
         RouterLink link = new RouterLink();
-        link.setText(label);
+        Icon icon = iconFor(route).create();
+        icon.setSize("16px");
+        icon.getElement().setAttribute("aria-hidden", "true");
+        Span text = new Span(label);
+        text.addClassName("pr-nav-label");
+        link.add(icon, text);
         link.setRoute(routeClassFor(route));
+        link.getElement().setAttribute("title", label);
         return link;
+    }
+
+    private static VaadinIcon iconFor(String route) {
+        return switch (route) {
+            case "" -> VaadinIcon.DASHBOARD;
+            case "employees" -> VaadinIcon.USERS;
+            case "departments" -> VaadinIcon.BUILDING;
+            case "attendance" -> VaadinIcon.CALENDAR_CLOCK;
+            case "adjustments" -> VaadinIcon.SLIDERS;
+            case "payroll" -> VaadinIcon.CALC_BOOK;
+            case "reports" -> VaadinIcon.BAR_CHART;
+            case "my-payslips" -> VaadinIcon.FILE_TEXT_O;
+            case "profile" -> VaadinIcon.USER_CARD;
+            case "users" -> VaadinIcon.KEY;
+            case "rules" -> VaadinIcon.SCALE;
+            case "audit" -> VaadinIcon.RECORDS;
+            default -> VaadinIcon.CIRCLE;
+        };
     }
 
     private static Class<? extends Component> routeClassFor(String route) {
