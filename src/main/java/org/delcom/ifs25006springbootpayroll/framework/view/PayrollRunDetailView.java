@@ -1,0 +1,411 @@
+package org.delcom.ifs25006springbootpayroll.framework.view;
+
+import com.vaadin.flow.component.AttachEvent;
+import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.DetachEvent;
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.checkbox.Checkbox;
+import com.vaadin.flow.component.datepicker.DatePicker;
+import com.vaadin.flow.component.dialog.Dialog;
+import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.H2;
+import com.vaadin.flow.component.html.Paragraph;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.progressbar.ProgressBar;
+import com.vaadin.flow.component.textfield.TextArea;
+import com.vaadin.flow.router.BeforeEnterEvent;
+import com.vaadin.flow.router.BeforeEnterObserver;
+import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.Route;
+import com.vaadin.flow.server.VaadinService;
+import com.vaadin.flow.shared.communication.PushMode;
+import org.delcom.ifs25006springbootpayroll.adapter.export.CsvExporter;
+import org.delcom.ifs25006springbootpayroll.adapter.presenter.PayrollPresenter;
+import org.delcom.ifs25006springbootpayroll.adapter.security.TokenSigner;
+import org.delcom.ifs25006springbootpayroll.config.AppConfig;
+import org.delcom.ifs25006springbootpayroll.domain.entity.PayrollItem;
+import org.delcom.ifs25006springbootpayroll.domain.entity.PayrollRun;
+import org.delcom.ifs25006springbootpayroll.domain.entity.Permission;
+import org.delcom.ifs25006springbootpayroll.domain.entity.RunStatus;
+import org.delcom.ifs25006springbootpayroll.domain.entity.User;
+import org.delcom.ifs25006springbootpayroll.domain.exception.DomainException;
+import org.delcom.ifs25006springbootpayroll.domain.model.BankMismatchWarning;
+import org.delcom.ifs25006springbootpayroll.domain.model.ReadinessIssue;
+import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
+import org.delcom.ifs25006springbootpayroll.framework.auth.AuthSession;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.ConfirmActionDialog;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.PageHeader;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.ReadinessPanel;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.RunStepper;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.StatCard;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.StatusBadge;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.UiHelpers;
+import org.delcom.ifs25006springbootpayroll.usecase.PayrollUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.ReportUseCase;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * Halaman detail run payroll dengan kesiapan data, penghitungan asinkron via Push, persetujuan maker-checker, dan slip.
+ */
+@Route(value = "payroll/:id", layout = MainLayout.class)
+@PageTitle("Detail Run Payroll - Sistem Penggajian")
+public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterObserver {
+
+    private final PayrollUseCase payrollUseCase;
+    private final ReportUseCase reportUseCase;
+    private final CsvExporter csvExporter;
+    private final IUserRepository userRepository;
+    private final TokenSigner tokenSigner;
+    private final AppConfig.AppSettings appSettings;
+    private final PayrollPresenter presenter;
+    private final Clock clock;
+
+    private final Div headerWrap = new Div();
+    private final Div stepperWrap = new Div();
+    private final Div staleBanner = new Div();
+    private final Div progressCard = new Div();
+    private final ProgressBar progressBar = new ProgressBar();
+    private final Paragraph progressLabel = new Paragraph();
+    private final Div readinessWrap = new Div();
+    private final Div statsWrap = new Div();
+    private final Grid<PayrollItem> itemsGrid = new Grid<>(PayrollItem.class, false);
+
+    private User actor;
+    private PayrollRun currentRun;
+    private int runId;
+
+    public PayrollRunDetailView(
+            PayrollUseCase payrollUseCase,
+            ReportUseCase reportUseCase,
+            CsvExporter csvExporter,
+            IUserRepository userRepository,
+            TokenSigner tokenSigner,
+            AppConfig.AppSettings appSettings,
+            PayrollPresenter presenter,
+            Clock clock
+    ) {
+        this.payrollUseCase = payrollUseCase;
+        this.reportUseCase = reportUseCase;
+        this.csvExporter = csvExporter;
+        this.userRepository = userRepository;
+        this.tokenSigner = tokenSigner;
+        this.appSettings = appSettings;
+        this.presenter = presenter;
+        this.clock = clock;
+
+        setPadding(false);
+        setSpacing(true);
+        setWidthFull();
+
+        staleBanner.addClassName("pr-banner");
+        staleBanner.addClassName("pr-banner-warn");
+        staleBanner.setText("Data periode ini berubah sejak dihitung. Hitung ulang sebelum menyetujui.");
+        staleBanner.setVisible(false);
+
+        progressCard.addClassName("pr-card");
+        progressBar.setMin(0);
+        progressBar.setMax(1);
+        progressLabel.getElement().setAttribute("aria-live", "polite");
+        progressLabel.addClassName("pr-small");
+        progressCard.add(progressLabel, progressBar);
+        progressCard.setVisible(false);
+
+        itemsGrid.addColumn(PayrollItem::getEmployeeNo).setHeader("Nomor").setAutoWidth(true);
+        itemsGrid.addColumn(PayrollItem::getEmployeeName).setHeader("Nama Karyawan").setAutoWidth(true).setFlexGrow(1);
+        itemsGrid.addColumn(i -> presenter.rupiah(i.getGrossIncome())).setHeader("Bruto").setAutoWidth(true);
+        itemsGrid.addColumn(i -> presenter.rupiah(i.getTotalDeductions())).setHeader("Potongan").setAutoWidth(true);
+        itemsGrid.addColumn(i -> presenter.rupiah(i.getPph21())).setHeader("PPh 21").setAutoWidth(true);
+        itemsGrid.addColumn(i -> presenter.rupiah(i.getNetPay())).setHeader("Neto").setAutoWidth(true);
+        itemsGrid.addComponentColumn(item -> {
+            Button viewBtn = new Button("Lihat Slip", e -> new PayslipDialog(appSettings.companyName(), currentRun, item, presenter).open());
+            viewBtn.addThemeVariants(ButtonVariant.LUMO_SMALL);
+            return viewBtn;
+        }).setHeader("Slip").setAutoWidth(true);
+        itemsGrid.setAllRowsVisible(true);
+
+        add(headerWrap, stepperWrap, staleBanner, progressCard, readinessWrap, statsWrap, new PageCard(new H2("Daftar Slip Karyawan"), itemsGrid));
+    }
+
+    @Override
+    protected void onAttach(AttachEvent attachEvent) {
+        super.onAttach(attachEvent);
+        if (!isMockEnvironment()) {
+            attachEvent.getUI().getPushConfiguration().setPushMode(PushMode.AUTOMATIC);
+        }
+    }
+
+    @Override
+    protected void onDetach(DetachEvent detachEvent) {
+        if (!isMockEnvironment()) {
+            detachEvent.getUI().getPushConfiguration().setPushMode(PushMode.DISABLED);
+        }
+        super.onDetach(detachEvent);
+    }
+
+    @Override
+    public void beforeEnter(BeforeEnterEvent event) {
+        actor = AuthSession.currentUser(userRepository, tokenSigner).orElse(null);
+        if (actor == null) {
+            return;
+        }
+        try {
+            runId = Integer.parseInt(event.getRouteParameters().get("id").orElse("0"));
+            reloadRun();
+        } catch (NumberFormatException | DomainException ex) {
+            UiHelpers.notifyError("Run payroll tidak ditemukan.");
+            event.forwardTo("payroll");
+        }
+    }
+
+    private void reloadRun() {
+        currentRun = payrollUseCase.getRun(actor, runId);
+        List<PayrollItem> items = payrollUseCase.listItems(actor, runId);
+        List<ReadinessIssue> readinessIssues = new ArrayList<>();
+        if (!currentRun.getStatus().isLocked()) {
+            readinessIssues.addAll(payrollUseCase.readiness(actor, currentRun.getPeriodYear(), currentRun.getPeriodMonth()));
+            if (currentRun.getStatus() == RunStatus.CALCULATED) {
+                readinessIssues.addAll(payrollUseCase.approvalChecks(actor, runId));
+            }
+        }
+
+        headerWrap.removeAll();
+        List<Component> actions = new ArrayList<>();
+        actions.add(StatusBadge.forRun(currentRun.getStatus()));
+
+        if (actor.getRole().can(Permission.MANAGE_PAYROLL_RUN) && !currentRun.getStatus().isLocked()) {
+            String calcLabel = currentRun.getStatus() == RunStatus.CALCULATED ? "Hitung ulang payroll" : "Hitung payroll";
+            Button calcBtn = new Button(calcLabel);
+            calcBtn.addClickListener(e -> startCalculation(calcBtn));
+            calcBtn.setId("run-calculate");
+            calcBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+            actions.add(calcBtn);
+
+            Button delBtn = new Button("Hapus Run", e -> confirmDelete());
+            delBtn.addThemeVariants(ButtonVariant.LUMO_ERROR);
+            actions.add(delBtn);
+        }
+
+        if (actor.getRole().can(Permission.APPROVE_PAYROLL) && currentRun.getStatus() == RunStatus.CALCULATED) {
+            Button approveBtn = new Button("Setujui payroll", e -> openApproveDialog(items.size()));
+            approveBtn.setId("run-approve");
+            approveBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+            actions.add(approveBtn);
+
+            Button rejectBtn = new Button("Tolak Run", e -> openRejectDialog());
+            rejectBtn.setId("run-reject");
+            rejectBtn.addThemeVariants(ButtonVariant.LUMO_ERROR);
+            actions.add(rejectBtn);
+        }
+
+        if (actor.getRole().can(Permission.PAY_AND_EXPORT_BANK) && currentRun.getStatus() == RunStatus.APPROVED) {
+            Button payBtn = new Button("Tandai Dibayar", e -> openMarkPaidDialog());
+            payBtn.setId("run-pay");
+            payBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+            actions.add(payBtn);
+        }
+
+        if (actor.getRole().can(Permission.PAY_AND_EXPORT_BANK) && currentRun.getStatus().isLocked()) {
+            String file = "transfer-bank-" + currentRun.getPeriodYear() + "-" + currentRun.getPeriodMonth() + ".csv";
+            actions.add(UiHelpers.csvDownloadAnchor("Unduh Berkas Transfer", "report-export-bank", file,
+                    () -> csvExporter.exportBankTransfer(reportUseCase.bankTransferRows(actor, runId))));
+        }
+
+        String periodTitle = "Run Payroll " + presenter.periodLabel(currentRun.getPeriodYear(), currentRun.getPeriodMonth());
+        headerWrap.add(new PageHeader(
+                periodTitle,
+                "Hari kerja: " + currentRun.getWorkingDays()
+                        + (currentRun.getRejectReason() != null && !currentRun.getRejectReason().isBlank()
+                        ? " | Alasan penolakan terakhir: " + currentRun.getRejectReason() : ""),
+                actions.toArray(Component[]::new)
+        ).withBreadcrumb("Run Payroll", PayrollRunsView.class, presenter.periodLabel(currentRun.getPeriodYear(), currentRun.getPeriodMonth())));
+
+        stepperWrap.removeAll();
+        stepperWrap.add(new RunStepper(currentRun.getStatus()));
+        staleBanner.setVisible(currentRun.isStale() && !currentRun.getStatus().isLocked());
+
+        readinessWrap.removeAll();
+        if (!currentRun.getStatus().isLocked()) {
+            readinessWrap.add(new ReadinessPanel(readinessIssues));
+        }
+
+        statsWrap.removeAll();
+        Div cards = new Div(
+                new StatCard("Karyawan", String.valueOf(items.size()), "Periode ini"),
+                new StatCard("Total Bruto", presenter.rupiah(currentRun.getTotalGross()), "Semua komponen pendapatan"),
+                new StatCard("Total Potongan", presenter.rupiah(currentRun.getTotalDeductions()), "Alpha & BPJS karyawan"),
+                new StatCard("Total PPh 21", presenter.rupiah(currentRun.getTotalPph21()), "Pajak periode ini"),
+                new StatCard("Total Neto", presenter.rupiah(currentRun.getTotalNet()), "Transfer ke karyawan"),
+                new StatCard("Biaya Perusahaan", presenter.rupiah(currentRun.getTotalEmployerCost()), "Bruto + iuran perusahaan")
+        );
+        cards.addClassName("pr-grid-cards");
+        statsWrap.add(cards);
+
+        itemsGrid.setItems(items);
+    }
+
+    private void startCalculation(Button calcBtn) {
+        calcBtn.setEnabled(false);
+        UI ui = UI.getCurrent();
+        if (ui == null || isMockEnvironment()) {
+            try {
+                payrollUseCase.calculate(actor, runId, null);
+                UiHelpers.notifySuccess("Perhitungan payroll selesai.");
+                reloadRun();
+            } catch (DomainException ex) {
+                UiHelpers.notifyError(ex.getMessage());
+                calcBtn.setEnabled(true);
+            }
+            return;
+        }
+
+        progressBar.setValue(0);
+        progressLabel.setText("Memulai penghitungan payroll...");
+        progressCard.setVisible(true);
+
+        CompletableFuture.runAsync(() -> {
+            try {
+                payrollUseCase.calculate(actor, runId, (done, total) -> ui.access(() -> {
+                    progressBar.setValue(total <= 0 ? 1.0 : (double) done / total);
+                    progressLabel.setText("Menghitung " + done + " dari " + total + " karyawan...");
+                }));
+                ui.access(() -> {
+                    progressCard.setVisible(false);
+                    UiHelpers.notifySuccess("Perhitungan payroll selesai.");
+                    reloadRun();
+                });
+            } catch (DomainException ex) {
+                ui.access(() -> {
+                    progressCard.setVisible(false);
+                    calcBtn.setEnabled(true);
+                    UiHelpers.notifyError(ex.getMessage());
+                });
+            }
+        });
+    }
+
+    private void openApproveDialog(int employeeCount) {
+        String period = presenter.periodLabel(currentRun.getPeriodYear(), currentRun.getPeriodMonth());
+        String summary = "Anda akan menyetujui payroll " + period
+                + " untuk " + employeeCount + " karyawan dengan total neto "
+                + presenter.rupiah(currentRun.getTotalNet()) + ".";
+        new ConfirmActionDialog(
+                "Setujui Payroll",
+                summary,
+                "Setujui payroll",
+                false,
+                null,
+                () -> {
+                    try {
+                        payrollUseCase.approve(actor, runId, currentRun.getVersion());
+                        UiHelpers.notifySuccess("Payroll " + period + " disetujui.");
+                        reloadRun();
+                    } catch (DomainException ex) {
+                        UiHelpers.notifyError(ex.getMessage());
+                        reloadRun();
+                    }
+                }
+        ).open();
+    }
+
+    private void openRejectDialog() {
+        Dialog d = new Dialog();
+        d.setHeaderTitle("Tolak Run Payroll");
+        TextArea reasonArea = new TextArea("Alasan Penolakan (minimal 5 karakter)");
+        reasonArea.setWidthFull();
+        d.add(reasonArea);
+        Button cancel = new Button("Batal", e -> d.close());
+        Button confirm = new Button("Tolak & Kembalikan ke Draf", e -> {
+            try {
+                payrollUseCase.reject(actor, runId, currentRun.getVersion(), reasonArea.getValue());
+                d.close();
+                UiHelpers.notifySuccess("Run dikembalikan ke Draf.");
+                reloadRun();
+            } catch (DomainException ex) {
+                UiHelpers.notifyError(ex.getMessage());
+            }
+        });
+        confirm.addThemeVariants(ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_ERROR);
+        d.getFooter().add(cancel, confirm);
+        d.open();
+    }
+
+    private void openMarkPaidDialog() {
+        Dialog d = new Dialog();
+        d.setHeaderTitle("Tandai Payroll Dibayar");
+        VerticalLayout content = new VerticalLayout();
+        content.setPadding(false);
+
+        List<BankMismatchWarning> mismatches = payrollUseCase.previewBankMismatches(actor, runId);
+        if (!mismatches.isEmpty()) {
+            Div warnBox = new Div();
+            warnBox.addClassName("pr-banner");
+            warnBox.addClassName("pr-banner-warn");
+            warnBox.setText("Perhatian: terdapat " + mismatches.size()
+                    + " karyawan yang rekeningnya berubah setelah snapshot dihitung.");
+            content.add(warnBox);
+        }
+
+        DatePicker paidDate = new DatePicker("Tanggal Pembayaran");
+        paidDate.setValue(LocalDate.now(clock));
+        Checkbox checked = new Checkbox("Saya sudah memeriksa berkas transfer dan nominal pembayaran.");
+        Button confirm = new Button("Konfirmasi Dibayar");
+        confirm.setEnabled(false);
+        confirm.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        checked.addValueChangeListener(e -> confirm.setEnabled(Boolean.TRUE.equals(e.getValue())));
+
+        confirm.addClickListener(e -> {
+            try {
+                payrollUseCase.markPaid(actor, runId, currentRun.getVersion(), paidDate.getValue());
+                d.close();
+                String period = presenter.periodLabel(currentRun.getPeriodYear(), currentRun.getPeriodMonth());
+                UiHelpers.notifySuccess("Payroll " + period + " ditandai sudah dibayar. Slip tersedia bagi karyawan.");
+                reloadRun();
+            } catch (DomainException ex) {
+                UiHelpers.notifyError(ex.getMessage());
+            }
+        });
+
+        content.add(paidDate, checked);
+        d.add(content);
+        d.getFooter().add(new Button("Batal", e -> d.close()), confirm);
+        d.open();
+    }
+
+    private void confirmDelete() {
+        new ConfirmActionDialog(
+                "Hapus Run Payroll",
+                "Yakin menghapus run periode "
+                        + presenter.periodLabel(currentRun.getPeriodYear(), currentRun.getPeriodMonth()) + "?",
+                "Hapus Run",
+                true,
+                null,
+                () -> {
+                    try {
+                        payrollUseCase.deleteRun(actor, runId);
+                        UiHelpers.notifySuccess("Run payroll dihapus.");
+                        getUI().ifPresent(ui -> ui.navigate("payroll"));
+                    } catch (DomainException ex) {
+                        UiHelpers.notifyError(ex.getMessage());
+                    }
+                }
+        ).open();
+    }
+
+    private static boolean isMockEnvironment() {
+        VaadinService service = VaadinService.getCurrent();
+        for (Class<?> cls = service == null ? null : service.getClass(); cls != null; cls = cls.getSuperclass()) {
+            if (cls.getName().contains("Mock")) {
+                return true;
+            }
+        }
+        return service == null;
+    }
+}

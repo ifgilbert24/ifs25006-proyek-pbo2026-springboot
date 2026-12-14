@@ -1,0 +1,602 @@
+/* Sistem Penggajian Karyawan: Design tokens PRD 9.2 dan utilitas tata letak responsif */
+:root {
+    --pr-primary: #4338CA;
+    --pr-primary-hover: #3730A3;
+    --pr-primary-soft: #EEF2FF;
+    --pr-primary-border: #C7D2FE;
+
+    --pr-status-draft-fg: #475569;
+    --pr-status-draft-bg: #F1F5F9;
+    --pr-status-calc-fg: #B45309;
+    --pr-status-calc-bg: #FFFBEB;
+    --pr-status-approved-fg: #1D4ED8;
+    --pr-status-approved-bg: #EFF6FF;
+    --pr-status-paid-fg: #15803D;
+    --pr-status-paid-bg: #F0FDF4;
+    --pr-danger-fg: #B91C1C;
+    --pr-danger-bg: #FEF2F2;
+
+    --pr-ink: #0F172A;
+    --pr-muted: #475569;
+    --pr-bg: #F8FAFC;
+    --pr-surface: #FFFFFF;
+    --pr-border: #E2E8F0;
+    --pr-input-border: #64748B;
+    --pr-focus: #0F172A;
+
+    --pr-radius-sm: 8px;
+    --pr-radius-md: 12px;
+    --pr-motion: 150ms ease;
+
+    /* Pemetaan Lumo */
+    --lumo-font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --lumo-primary-color: var(--pr-primary);
+    --lumo-primary-text-color: var(--pr-primary);
+    --lumo-primary-contrast-color: #FFFFFF;
+    --lumo-body-text-color: var(--pr-ink);
+    --lumo-secondary-text-color: var(--pr-muted);
+    --lumo-base-color: var(--pr-surface);
+    --lumo-contrast-5pct: #F1F5F9;
+    --lumo-contrast-10pct: var(--pr-border);
+    --lumo-contrast-50pct: var(--pr-input-border);
+    --lumo-error-color: var(--pr-danger-fg);
+    --lumo-error-text-color: var(--pr-danger-fg);
+    --lumo-success-color: var(--pr-status-paid-fg);
+    --lumo-success-text-color: var(--pr-status-paid-fg);
+    --lumo-border-radius-m: var(--pr-radius-sm);
+    --lumo-border-radius-l: var(--pr-radius-md);
+}
+
+html, body {
+    background-color: var(--pr-bg);
+    color: var(--pr-ink);
+    font-family: var(--lumo-font-family);
+    font-size: 1rem;
+    line-height: 1.5;
+    margin: 0;
+}
+
+h1 {
+    font-size: 1.5rem;
+    line-height: 1.25;
+    font-weight: 700;
+    color: var(--pr-ink);
+    margin: 0;
+}
+
+h2 {
+    font-size: 1.2rem;
+    line-height: 1.3;
+    font-weight: 600;
+    color: var(--pr-ink);
+    margin: 0;
+}
+
+.pr-small {
+    font-size: 0.875rem;
+    color: var(--pr-muted);
+}
+
+.pr-num,
+.pr-money {
+    font-variant-numeric: tabular-nums;
+}
+
+.pr-money-neg {
+    color: var(--pr-danger-fg);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.pr-skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 0.5rem;
+    z-index: 9999;
+    background: var(--pr-primary);
+    color: #FFFFFF;
+    padding: 0.5rem 1rem;
+    border-radius: var(--pr-radius-sm);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.pr-skip-link:focus {
+    left: 0.5rem;
+    outline: 2px solid var(--pr-focus);
+    outline-offset: 2px;
+}
+
+:focus-visible {
+    outline: 2px solid var(--pr-focus);
+    outline-offset: 2px;
+}
+
+vaadin-button,
+vaadin-side-nav-item,
+vaadin-tab,
+a[href] {
+    cursor: pointer;
+    transition: background-color var(--pr-motion), color var(--pr-motion), border-color var(--pr-motion);
+}
+
+vaadin-button[disabled],
+[aria-disabled="true"] {
+    cursor: not-allowed;
+}
+
+vaadin-text-field::part(input-field),
+vaadin-password-field::part(input-field),
+vaadin-number-field::part(input-field),
+vaadin-integer-field::part(input-field),
+vaadin-select::part(input-field),
+vaadin-combo-box::part(input-field),
+vaadin-date-picker::part(input-field),
+vaadin-text-area::part(input-field) {
+    border: 1px solid var(--pr-input-border);
+    background-color: var(--pr-surface);
+}
+
+/* Header & Navigasi */
+.pr-navbar {
+    width: 100%;
+    padding: 0.5rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    background-color: var(--pr-surface);
+    border-bottom: 1px solid var(--pr-border);
+}
+
+.pr-brand-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-width: 0;
+}
+
+.pr-brand-title {
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--pr-ink);
+    white-space: nowrap;
+}
+
+.pr-company-pill {
+    font-size: 0.875rem;
+    color: var(--pr-muted);
+    background-color: var(--pr-status-draft-bg);
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    border: 1px solid var(--pr-border);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pr-drawer-content {
+    padding: 0.75rem 0.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.pr-nav-group-title {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--pr-muted);
+    padding: 0.25rem 0.75rem;
+    margin: 0;
+}
+
+.pr-nav-link {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--pr-radius-sm);
+    color: var(--pr-ink);
+    text-decoration: none;
+    font-size: 0.9375rem;
+    font-weight: 500;
+}
+
+.pr-nav-link:hover {
+    background-color: var(--pr-primary-soft);
+    color: var(--pr-primary);
+}
+
+.pr-nav-link[aria-current="page"] {
+    background-color: var(--pr-primary);
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+/* Main container */
+.pr-main-content {
+    max-width: 1280px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 1.25rem 1rem 2rem 1rem;
+    box-sizing: border-box;
+}
+
+/* Kartu dan Header Halaman */
+.pr-card {
+    background-color: var(--pr-surface);
+    border: 1px solid var(--pr-border);
+    border-radius: var(--pr-radius-md);
+    padding: 1.25rem;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+.pr-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.pr-page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.pr-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-size: 0.875rem;
+    color: var(--pr-muted);
+    margin-bottom: 0.25rem;
+}
+
+.pr-breadcrumb a {
+    color: var(--pr-primary);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.pr-grid-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 0.875rem;
+    width: 100%;
+}
+
+.pr-stat-card {
+    background-color: var(--pr-surface);
+    border: 1px solid var(--pr-border);
+    border-radius: var(--pr-radius-md);
+    padding: 1rem 1.125rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.pr-stat-label {
+    font-size: 0.875rem;
+    color: var(--pr-muted);
+    font-weight: 500;
+}
+
+.pr-stat-value {
+    font-size: 1.375rem;
+    font-weight: 700;
+    color: var(--pr-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Badge Status */
+.pr-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.pr-badge-draft {
+    color: var(--pr-status-draft-fg);
+    background-color: var(--pr-status-draft-bg);
+    border: 1px solid var(--pr-border);
+}
+
+.pr-badge-calculated {
+    color: var(--pr-status-calc-fg);
+    background-color: var(--pr-status-calc-bg);
+    border: 1px solid #FDE68A;
+}
+
+.pr-badge-approved {
+    color: var(--pr-status-approved-fg);
+    background-color: var(--pr-status-approved-bg);
+    border: 1px solid var(--pr-primary-border);
+}
+
+.pr-badge-paid {
+    color: var(--pr-status-paid-fg);
+    background-color: var(--pr-status-paid-bg);
+    border: 1px solid #BBF7D0;
+}
+
+.pr-badge-error {
+    color: var(--pr-danger-fg);
+    background-color: var(--pr-danger-bg);
+    border: 1px solid #FECACA;
+}
+
+/* Banner */
+.pr-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--pr-radius-sm);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    margin-bottom: 1rem;
+}
+
+.pr-banner-warn {
+    background-color: var(--pr-status-calc-bg);
+    color: var(--pr-status-calc-fg);
+    border: 1px solid #FCD34D;
+}
+
+.pr-banner-error {
+    background-color: var(--pr-danger-bg);
+    color: var(--pr-danger-fg);
+    border: 1px solid #FCA5A5;
+}
+
+.pr-banner-info {
+    background-color: var(--pr-primary-soft);
+    color: var(--pr-primary);
+    border: 1px solid var(--pr-primary-border);
+}
+
+/* Stepper */
+.pr-stepper {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.pr-step {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: var(--pr-radius-sm);
+    background-color: var(--pr-status-draft-bg);
+    color: var(--pr-status-draft-fg);
+    border: 1px solid var(--pr-border);
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.pr-step-done {
+    background-color: var(--pr-status-paid-bg);
+    color: var(--pr-status-paid-fg);
+    border-color: #BBF7D0;
+}
+
+.pr-step-active {
+    background-color: var(--pr-primary-soft);
+    color: var(--pr-primary);
+    border-color: var(--pr-primary);
+    font-weight: 700;
+}
+
+/* Tabel responsif dan gulir aman */
+.pr-table-scroll {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: var(--pr-radius-sm);
+}
+
+.pr-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+}
+
+.pr-table th,
+.pr-table td {
+    padding: 0.625rem 0.75rem;
+    border-bottom: 1px solid var(--pr-border);
+    text-align: left;
+}
+
+.pr-table th {
+    background-color: var(--pr-bg);
+    color: var(--pr-muted);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.pr-table .pr-num-col {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Login Page */
+.pr-login-shell {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background-color: var(--pr-bg);
+}
+
+.pr-login-card {
+    max-width: 420px;
+    width: 100%;
+    background-color: var(--pr-surface);
+    border: 1px solid var(--pr-border);
+    border-radius: var(--pr-radius-md);
+    padding: 2rem 1.75rem;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+
+/* Empty State */
+.pr-empty {
+    text-align: center;
+    padding: 2.25rem 1.25rem;
+    border: 1px dashed var(--pr-border);
+    border-radius: var(--pr-radius-md);
+    background-color: var(--pr-surface);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* Dialog header & footer */
+vaadin-dialog-overlay::part(header) {
+    background-color: var(--pr-primary);
+    color: #FFFFFF;
+}
+
+vaadin-dialog-overlay::part(title) {
+    color: #FFFFFF;
+}
+
+vaadin-dialog-overlay::part(footer) {
+    background-color: var(--pr-status-draft-bg);
+    border-top: 1px solid var(--pr-border);
+}
+
+/* Slip gaji cetak */
+.pr-payslip-sheet {
+    background-color: var(--pr-surface);
+    padding: 1.25rem;
+    border: 1px solid var(--pr-border);
+    border-radius: var(--pr-radius-md);
+}
+
+.pr-payslip-net {
+    background-color: var(--pr-primary-soft);
+    border: 1px solid var(--pr-primary-border);
+    border-radius: var(--pr-radius-sm);
+    padding: 0.875rem 1rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 700;
+    font-size: 1.125rem;
+    color: var(--pr-primary);
+    margin: 1rem 0;
+}
+
+/* Mobile bottom nav khusus EMPLOYEE */
+.pr-bottom-nav {
+    display: none;
+}
+
+@media (max-width: 1023px) {
+    .pr-bottom-nav {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 200;
+        background-color: var(--pr-surface);
+        border-top: 1px solid var(--pr-border);
+        padding: 0.25rem 0.5rem;
+    }
+
+    .pr-bottom-nav a {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        text-decoration: none;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--pr-muted);
+        border-radius: var(--pr-radius-sm);
+    }
+
+    .pr-bottom-nav a[aria-current="page"] {
+        color: var(--pr-primary);
+        background-color: var(--pr-primary-soft);
+    }
+
+    .pr-has-bottom-nav {
+        padding-bottom: 5rem;
+    }
+}
+
+@media (max-width: 767px) {
+    .pr-col-desktop {
+        display: none;
+    }
+
+    .pr-stepper {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .pr-company-pill {
+        display: none;
+    }
+}
+
+@media (pointer: coarse) {
+    vaadin-button,
+    .pr-nav-link,
+    .pr-bottom-nav a,
+    .pr-table td {
+        min-height: 44px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+@media print {
+    vaadin-app-layout::part(navbar),
+    vaadin-app-layout::part(drawer),
+    .pr-bottom-nav,
+    .pr-no-print,
+    .pr-skip-link {
+        display: none !important;
+    }
+
+    body, html {
+        background: #FFFFFF;
+    }
+
+    .pr-payslip-sheet {
+        border: none;
+        padding: 0;
+        page-break-inside: avoid;
+    }
+}

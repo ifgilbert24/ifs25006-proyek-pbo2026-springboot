@@ -1,0 +1,147 @@
+package org.delcom.ifs25006springbootpayroll.framework.view;
+
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.datepicker.DatePicker;
+import com.vaadin.flow.component.dialog.Dialog;
+import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.H2;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.select.Select;
+import com.vaadin.flow.component.textfield.TextField;
+import com.vaadin.flow.router.BeforeEnterEvent;
+import com.vaadin.flow.router.BeforeEnterObserver;
+import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.Route;
+import org.delcom.ifs25006springbootpayroll.adapter.presenter.PayrollPresenter;
+import org.delcom.ifs25006springbootpayroll.adapter.security.TokenSigner;
+import org.delcom.ifs25006springbootpayroll.domain.entity.Permission;
+import org.delcom.ifs25006springbootpayroll.domain.entity.User;
+import org.delcom.ifs25006springbootpayroll.domain.exception.DomainException;
+import org.delcom.ifs25006springbootpayroll.domain.model.RuleEntry;
+import org.delcom.ifs25006springbootpayroll.domain.model.TerRate;
+import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
+import org.delcom.ifs25006springbootpayroll.framework.auth.AuthSession;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.PageHeader;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.UiHelpers;
+import org.delcom.ifs25006springbootpayroll.usecase.RuleUseCase;
+
+import java.time.Clock;
+import java.time.LocalDate;
+
+/**
+ * Penampil aturan pajak, BPJS, lembur berversi serta tabel TER, dengan tambah versi khusus Admin.
+ */
+@Route(value = "rules", layout = MainLayout.class)
+@PageTitle("Aturan Regulasi - Sistem Penggajian")
+public class RulesView extends VerticalLayout implements BeforeEnterObserver {
+
+    private final RuleUseCase ruleUseCase;
+    private final IUserRepository userRepository;
+    private final TokenSigner tokenSigner;
+    private final PayrollPresenter presenter;
+    private final Clock clock;
+
+    private final Button addBtn = new Button("Tambah Versi Aturan");
+    private final Grid<RuleEntry> ruleGrid = new Grid<>(RuleEntry.class, false);
+    private final Select<String> terCatSelect = new Select<>();
+    private final Grid<TerRate> terGrid = new Grid<>(TerRate.class, false);
+    private User actor;
+
+    public RulesView(
+            RuleUseCase ruleUseCase,
+            IUserRepository userRepository,
+            TokenSigner tokenSigner,
+            PayrollPresenter presenter,
+            Clock clock
+    ) {
+        this.ruleUseCase = ruleUseCase;
+        this.userRepository = userRepository;
+        this.tokenSigner = tokenSigner;
+        this.presenter = presenter;
+        this.clock = clock;
+
+        setPadding(false);
+        setSpacing(true);
+        setWidthFull();
+
+        addBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        addBtn.addClickListener(e -> openAddVersionDialog());
+
+        add(new PageHeader("Aturan Regulasi Payroll", "Tarif PTKP, BPJS, lembur, dan tabel TER berversi.", addBtn));
+
+        ruleGrid.addColumn(RuleEntry::code).setHeader("Kode Aturan").setAutoWidth(true);
+        ruleGrid.addColumn(RuleEntry::value).setHeader("Nilai").setAutoWidth(true);
+        ruleGrid.addColumn(r -> presenter.date(r.effectiveFrom())).setHeader("Berlaku Mulai").setAutoWidth(true);
+        ruleGrid.addColumn(RuleEntry::sourceNote).setHeader("Dasar Hukum / Sumber").setFlexGrow(1);
+        ruleGrid.setAllRowsVisible(true);
+
+        terCatSelect.setLabel("Kategori TER");
+        terCatSelect.setItems("A", "B", "C");
+        terCatSelect.setValue("A");
+        terCatSelect.addValueChangeListener(e -> reloadTer());
+
+        terGrid.addColumn(r -> presenter.rupiah(r.lowerBound())).setHeader("Batas Bawah Bruto").setAutoWidth(true);
+        terGrid.addColumn(r -> r.upperBound() == null ? "Di atas batas sebelumnya" : presenter.rupiah(r.upperBound()))
+                .setHeader("Batas Atas Bruto").setAutoWidth(true);
+        terGrid.addColumn(r -> presenter.percent(r.rate())).setHeader("Tarif Efektif").setAutoWidth(true);
+        terGrid.addColumn(r -> presenter.date(r.effectiveFrom())).setHeader("Berlaku Mulai").setAutoWidth(true);
+        terGrid.setPageSize(15);
+
+        add(
+                new PageCard(new H2("Parameter Regulasi"), ruleGrid),
+                new PageCard(new H2("Tabel TER PP 58/2023"), terCatSelect, terGrid)
+        );
+    }
+
+    @Override
+    public void beforeEnter(BeforeEnterEvent event) {
+        actor = AuthSession.currentUser(userRepository, tokenSigner).orElse(null);
+        if (actor == null || !actor.getRole().can(Permission.VIEW_RULES)) {
+            return;
+        }
+        addBtn.setVisible(actor.getRole().can(Permission.EDIT_RULES));
+        ruleGrid.setItems(ruleUseCase.listRules(actor));
+        reloadTer();
+    }
+
+    private void reloadTer() {
+        if (actor == null || terCatSelect.getValue() == null) {
+            return;
+        }
+        terGrid.setItems(ruleUseCase.listTerRates(actor, terCatSelect.getValue(), LocalDate.now(clock)));
+    }
+
+    private void openAddVersionDialog() {
+        Dialog d = new Dialog();
+        d.setHeaderTitle("Tambah Versi Aturan Baru");
+        Div warn = new Div();
+        warn.addClassName("pr-banner");
+        warn.addClassName("pr-banner-warn");
+        warn.setText("Versi baru berlaku mulai tanggal efektif ke depan dan tidak mengubah slip yang sudah Disetujui atau Dibayar.");
+
+        TextField code = new TextField("Kode Aturan (misal MINIMUM_WAGE)");
+        TextField val = new TextField("Nilai Baru");
+        DatePicker eff = new DatePicker("Tanggal Berlaku Mulai");
+        eff.setValue(LocalDate.now(clock).plusDays(1));
+        TextField note = new TextField("Catatan Dasar Hukum / SK");
+
+        d.add(new VerticalLayout(warn, code, val, eff, note));
+
+        Button cancel = new Button("Batal", e -> d.close());
+        Button save = new Button("Simpan Versi", e -> {
+            try {
+                ruleUseCase.addVersion(actor, code.getValue(), val.getValue(), eff.getValue(), note.getValue());
+                d.close();
+                ruleGrid.setItems(ruleUseCase.listRules(actor));
+                UiHelpers.notifySuccess("Versi aturan baru ditambahkan.");
+            } catch (DomainException ex) {
+                UiHelpers.notifyError(ex.getMessage());
+            }
+        });
+        save.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        d.getFooter().add(cancel, save);
+        d.open();
+    }
+}
