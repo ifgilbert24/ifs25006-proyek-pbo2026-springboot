@@ -2,12 +2,15 @@ package org.delcom.ifs25006springbootpayroll.framework.view;
 
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.combobox.ComboBox;
+import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.textfield.IntegerField;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.provider.DataProvider;
 import com.vaadin.flow.data.value.ValueChangeMode;
@@ -15,12 +18,14 @@ import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
+import org.delcom.ifs25006springbootpayroll.adapter.presenter.PayrollPresenter;
 import org.delcom.ifs25006springbootpayroll.adapter.security.TokenSigner;
 import org.delcom.ifs25006springbootpayroll.domain.entity.Department;
 import org.delcom.ifs25006springbootpayroll.domain.entity.Employee;
 import org.delcom.ifs25006springbootpayroll.domain.entity.EmployeeStatus;
 import org.delcom.ifs25006springbootpayroll.domain.entity.Permission;
 import org.delcom.ifs25006springbootpayroll.domain.entity.User;
+import org.delcom.ifs25006springbootpayroll.domain.exception.DomainException;
 import org.delcom.ifs25006springbootpayroll.domain.model.EmployeeFilter;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
 import org.delcom.ifs25006springbootpayroll.framework.auth.AuthSession;
@@ -31,7 +36,9 @@ import org.delcom.ifs25006springbootpayroll.framework.view.component.StatusBadge
 import org.delcom.ifs25006springbootpayroll.framework.view.component.UiHelpers;
 import org.delcom.ifs25006springbootpayroll.usecase.DepartmentUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.EmployeeUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.SampleDataUseCase;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -45,8 +52,11 @@ public class EmployeesView extends VerticalLayout implements BeforeEnterObserver
 
     private final EmployeeUseCase employeeUseCase;
     private final DepartmentUseCase departmentUseCase;
+    private final SampleDataUseCase sampleDataUseCase;
+    private final PayrollPresenter presenter;
     private final IUserRepository userRepository;
     private final TokenSigner tokenSigner;
+    private User actor;
 
     private final TextField searchField = new TextField("Cari Nama atau Nomor");
     private final ComboBox<Department> deptFilter = new ComboBox<>("Departemen");
@@ -61,11 +71,15 @@ public class EmployeesView extends VerticalLayout implements BeforeEnterObserver
     public EmployeesView(
             EmployeeUseCase employeeUseCase,
             DepartmentUseCase departmentUseCase,
+            SampleDataUseCase sampleDataUseCase,
+            PayrollPresenter presenter,
             IUserRepository userRepository,
             TokenSigner tokenSigner
     ) {
         this.employeeUseCase = employeeUseCase;
         this.departmentUseCase = departmentUseCase;
+        this.sampleDataUseCase = sampleDataUseCase;
+        this.presenter = presenter;
         this.userRepository = userRepository;
         this.tokenSigner = tokenSigner;
 
@@ -73,11 +87,15 @@ public class EmployeesView extends VerticalLayout implements BeforeEnterObserver
         setSpacing(true);
         setWidthFull();
 
+        Button aiSeedBtn = new Button("Data Contoh (AI)", e -> openSampleDataDialog());
+        aiSeedBtn.setId("employee-ai-seed");
+        aiSeedBtn.addThemeVariants(ButtonVariant.LUMO_CONTRAST);
+
         Button addBtn = new Button("Tambah Karyawan", e -> getUI().ifPresent(ui -> ui.navigate("employees/new")));
         addBtn.setId("employee-add");
         addBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
 
-        add(new PageHeader("Karyawan", "Kelola data induk kepegawaian, PTKP, BPJS, dan rekening bank.", addBtn));
+        add(new PageHeader("Karyawan", "Kelola data induk kepegawaian, PTKP, BPJS, dan rekening bank.", aiSeedBtn, addBtn));
 
         searchField.setId("employee-search");
         searchField.setPlaceholder("Nama atau EMP-...");
@@ -165,10 +183,14 @@ public class EmployeesView extends VerticalLayout implements BeforeEnterObserver
 
     @Override
     public void beforeEnter(BeforeEnterEvent event) {
-        User actor = AuthSession.currentUser(userRepository, tokenSigner).orElse(null);
+        actor = AuthSession.currentUser(userRepository, tokenSigner).orElse(null);
         if (actor == null || !actor.getRole().can(Permission.VIEW_EMPLOYEES)) {
             return;
         }
+        reloadDepartmentsAndGrid();
+    }
+
+    private void reloadDepartmentsAndGrid() {
         var depts = departmentUseCase.listAll();
         deptNames = depts.stream().collect(Collectors.toMap(Department::getId, Department::getName));
         deptFilter.setItems(depts);
@@ -178,6 +200,75 @@ public class EmployeesView extends VerticalLayout implements BeforeEnterObserver
                 q -> (int) employeeUseCase.count(actor, currentFilter())
         ));
         updateEmptyVisibility(actor);
+    }
+
+    private void openSampleDataDialog() {
+        Dialog d = new Dialog();
+        d.setHeaderTitle("Buat Data Contoh Karyawan (AI)");
+        d.setWidth("min(840px, 95vw)");
+
+        IntegerField countField = new IntegerField("Jumlah Karyawan");
+        countField.setValue(5);
+        countField.setMin(1);
+        countField.setMax(15);
+        countField.setStepButtonsVisible(true);
+
+        TextField hintField = new TextField("Konteks Perusahaan (opsional)");
+        hintField.setPlaceholder("Contoh: startup teknologi, tim produk & keuangan");
+        hintField.setWidthFull();
+
+        Checkbox fillAttBox = new Checkbox("Sekaligus isi absensi hadir penuh bulan berjalan", true);
+
+        Grid<SampleDataUseCase.SampleEmployeeDraft> previewGrid = new Grid<>(SampleDataUseCase.SampleEmployeeDraft.class, false);
+        previewGrid.addColumn(SampleDataUseCase.SampleEmployeeDraft::fullName).setHeader("Nama").setAutoWidth(true).setFlexGrow(1);
+        previewGrid.addColumn(SampleDataUseCase.SampleEmployeeDraft::department).setHeader("Departemen").setAutoWidth(true);
+        previewGrid.addColumn(SampleDataUseCase.SampleEmployeeDraft::positionTitle).setHeader("Jabatan").setAutoWidth(true);
+        previewGrid.addColumn(r -> r.ptkpStatus().label()).setHeader("PTKP").setAutoWidth(true);
+        previewGrid.addColumn(r -> presenter.rupiah(r.basicSalary())).setHeader("Gaji Pokok").setAutoWidth(true);
+        previewGrid.addColumn(SampleDataUseCase.SampleEmployeeDraft::bankName).setHeader("Bank").setAutoWidth(true);
+        previewGrid.setAllRowsVisible(true);
+        previewGrid.setVisible(false);
+
+        List<SampleDataUseCase.SampleEmployeeDraft> holder = new ArrayList<>();
+        Button saveBtn = new Button("Simpan Data Contoh");
+        saveBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        saveBtn.setEnabled(false);
+
+        Button generateBtn = new Button("Generate Pratinjau (AI)", e -> {
+            try {
+                int count = countField.getValue() == null ? 5 : countField.getValue();
+                List<SampleDataUseCase.SampleEmployeeDraft> preview = sampleDataUseCase.generatePreview(actor, count, hintField.getValue());
+                holder.clear();
+                holder.addAll(preview);
+                previewGrid.setItems(preview);
+                previewGrid.setVisible(!preview.isEmpty());
+                saveBtn.setEnabled(!preview.isEmpty());
+                UiHelpers.notifySuccess("Berhasil membuat " + preview.size() + " pratinjau karyawan.");
+            } catch (DomainException ex) {
+                UiHelpers.notifyError(ex.getMessage());
+            }
+        });
+        generateBtn.addThemeVariants(ButtonVariant.LUMO_CONTRAST);
+
+        saveBtn.addClickListener(e -> {
+            try {
+                int saved = sampleDataUseCase.saveSamples(actor, holder, Boolean.TRUE.equals(fillAttBox.getValue()));
+                d.close();
+                reloadDepartmentsAndGrid();
+                UiHelpers.notifySuccess("Berhasil menambahkan " + saved + " karyawan contoh.");
+            } catch (DomainException ex) {
+                UiHelpers.notifyError(ex.getMessage());
+            }
+        });
+
+        HorizontalLayout form = new HorizontalLayout(countField, hintField);
+        form.setWidthFull();
+        form.setFlexGrow(1, hintField);
+        form.getStyle().set("flex-wrap", "wrap");
+
+        d.add(new VerticalLayout(form, fillAttBox, generateBtn, previewGrid));
+        d.getFooter().add(new Button("Batal", e -> d.close()), saveBtn);
+        d.open();
     }
 
     private void reloadGrid() {

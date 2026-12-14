@@ -13,6 +13,7 @@ import org.delcom.ifs25006springbootpayroll.adapter.repository.InMemoryEmployeeR
 import org.delcom.ifs25006springbootpayroll.adapter.repository.InMemoryOpeningBalanceRepository;
 import org.delcom.ifs25006springbootpayroll.adapter.repository.InMemoryPayrollRepository;
 import org.delcom.ifs25006springbootpayroll.adapter.repository.InMemoryRuleRepository;
+import org.delcom.ifs25006springbootpayroll.adapter.repository.InMemoryUserRepository;
 import org.delcom.ifs25006springbootpayroll.domain.entity.AuditAction;
 import org.delcom.ifs25006springbootpayroll.domain.entity.Department;
 import org.delcom.ifs25006springbootpayroll.domain.entity.Employee;
@@ -39,9 +40,12 @@ import org.delcom.ifs25006springbootpayroll.domain.model.RuleEntry;
 import org.delcom.ifs25006springbootpayroll.domain.port.IAiGateway;
 import org.delcom.ifs25006springbootpayroll.usecase.AiAdminUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.AiSupport;
+import org.delcom.ifs25006springbootpayroll.usecase.AttendanceUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.AuditUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.CopilotUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.DepartmentUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.DraftMessageUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.EmployeeUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.ExecutiveReportUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.ForecastUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.PayrollUseCase;
@@ -50,7 +54,9 @@ import org.delcom.ifs25006springbootpayroll.usecase.PayslipUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.ReadinessAdvisorUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.ReportUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.RiskReviewUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.SampleDataUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.SmartImportUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.UserAdminUseCase;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 
@@ -399,6 +405,77 @@ class AiCopilotAndFeaturesTest {
         assertThrows(ValidationException.class, () -> copilot.ask(fin, "Tes saat mati", null, s -> {}));
         aiAdmin.setKillSwitch(admin, false);
         assertTrue(aiSupport.isAvailable());
+    }
+
+    @Test
+    void sampleDataUseCaseGeneratesPreviewValidatesAndSaves() {
+        InMemoryUserRepository userRepo = new InMemoryUserRepository();
+        InMemoryEmployeeRepository empRepo = new InMemoryEmployeeRepository();
+        InMemoryDepartmentRepository deptRepo = new InMemoryDepartmentRepository(empRepo);
+        InMemoryAttendanceRepository attRepo = new InMemoryAttendanceRepository();
+        InMemoryOpeningBalanceRepository openRepo = new InMemoryOpeningBalanceRepository();
+        InMemoryPayrollRepository payRepo = new InMemoryPayrollRepository();
+        InMemoryAuditRepository auditRepo = new InMemoryAuditRepository();
+
+        LocalDateTime now = LocalDateTime.now(FIXED_CLOCK);
+        User hr = new User(2, "hr.mgr", "h", "HR Manager", Role.HR, null, true, false, 0, null, now);
+        User fin = new User(3, "fin.mgr", "h", "Finance", Role.FINANCE, null, true, false, 0, null, now);
+        Department existingDept = deptRepo.save(new Department(0, "Keuangan"));
+
+        ScriptedGateway gateway = new ScriptedGateway();
+        AiSupport aiSupport = new AiSupport(
+                gateway,
+                new AiRateLimiter(FIXED_CLOCK, 50, "import"),
+                new AiResponseCache(FIXED_CLOCK, 600),
+                new AiMetricsTracker(),
+                empRepo,
+                auditRepo,
+                FIXED_CLOCK
+        );
+        DepartmentUseCase deptUc = new DepartmentUseCase(deptRepo, auditRepo, FIXED_CLOCK);
+        UserAdminUseCase userAdminUc = new UserAdminUseCase(userRepo, auditRepo, FIXED_CLOCK);
+        EmployeeUseCase empUc = new EmployeeUseCase(empRepo, deptRepo, openRepo, payRepo, userAdminUc, auditRepo, FIXED_CLOCK);
+        AttendanceUseCase attUc = new AttendanceUseCase(attRepo, empRepo, payRepo, auditRepo, FIXED_CLOCK);
+        SampleDataUseCase sampleUc = new SampleDataUseCase(aiSupport, deptUc, empUc, attUc, new ObjectMapper(), FIXED_CLOCK);
+
+        assertThrows(ForbiddenException.class, () -> sampleUc.generatePreview(fin, 2, null));
+        assertThrows(ValidationException.class, () -> sampleUc.generatePreview(hr, 0, " "));
+        assertThrows(ValidationException.class, () -> sampleUc.generatePreview(hr, 16, null));
+
+        gateway.enqueue("{broken}");
+        assertThrows(ValidationException.class, () -> sampleUc.generatePreview(hr, 2, null));
+        gateway.enqueue("{\"rows\":[]}");
+        assertThrows(ValidationException.class, () -> sampleUc.generatePreview(hr, 3, " "));
+
+        gateway.enqueue("{\"rows\":["
+                + "{\"fullName\":\"Rudi Hartono\",\"department\":\"Keuangan\",\"positionTitle\":\"Akuntan\",\"ptkpStatus\":\"K/1\",\"basicSalary\":9000000,\"bankName\":\"Mandiri\"},"
+                + "{\"fullName\":\"\",\"department\":\"\",\"positionTitle\":\"\",\"ptkpStatus\":\"UNKNOWN\",\"basicSalary\":1000,\"bankName\":\"\"}"
+                + "]}");
+        List<SampleDataUseCase.SampleEmployeeDraft> parsedObj = sampleUc.generatePreview(hr, 2, "Perusahaan Jasa");
+        assertEquals(2, parsedObj.size());
+        assertEquals(PtkpStatus.K1, parsedObj.get(0).ptkpStatus());
+        assertEquals("Karyawan Contoh 2", parsedObj.get(1).fullName());
+        assertEquals(PtkpStatus.TK0, parsedObj.get(1).ptkpStatus());
+        assertEquals(3_500_000L, parsedObj.get(1).basicSalary());
+
+        gateway.enqueue("["
+                + "{\"fullName\":\"Sinta Wijaya\",\"department\":\"Produk\",\"positionTitle\":\"PM\",\"ptkpStatus\":\"TK0\",\"basicSalary\":12000000,\"bankName\":\"BCA\"},"
+                + "{\"fullName\":\"Extra\",\"department\":\"Produk\",\"positionTitle\":\"QA\",\"ptkpStatus\":\"TK0\",\"basicSalary\":7000000,\"bankName\":\"BCA\"}"
+                + "]");
+        List<SampleDataUseCase.SampleEmployeeDraft> capped = sampleUc.generatePreview(hr, 1, "Tech");
+        assertEquals(1, capped.size());
+
+        assertThrows(ForbiddenException.class, () -> sampleUc.saveSamples(fin, parsedObj, false));
+        assertThrows(ValidationException.class, () -> sampleUc.saveSamples(hr, null, false));
+        assertThrows(ValidationException.class, () -> sampleUc.saveSamples(hr, List.of(), false));
+
+        assertEquals(2, sampleUc.saveSamples(hr, parsedObj, false));
+        assertEquals(1, sampleUc.saveSamples(hr, capped, true));
+        assertEquals(existingDept.getId(), deptRepo.findByNameIgnoreCase("Keuangan").orElseThrow().getId());
+        assertTrue(deptRepo.findByNameIgnoreCase("Operasional").isPresent());
+        assertTrue(deptRepo.findByNameIgnoreCase("Produk").isPresent());
+        assertEquals(3, empRepo.count(new org.delcom.ifs25006springbootpayroll.domain.model.EmployeeFilter(null, null, null)));
+        assertEquals(3, attRepo.findByPeriod(2026, 12).size());
     }
 
     private static void inMemoryFullPresenceForClean(

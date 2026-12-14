@@ -54,6 +54,7 @@ import org.delcom.ifs25006springbootpayroll.usecase.ReadinessAdvisorUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.ReportUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.RiskReviewUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.RuleUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.SampleDataUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.SmartImportUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.UserAdminUseCase;
 import org.slf4j.Logger;
@@ -437,6 +438,18 @@ public class AppConfig {
             ObjectMapper objectMapper
     ) {
         return new SmartImportUseCase(aiSupport, employeeRepository, objectMapper);
+    }
+
+    @Bean
+    public SampleDataUseCase sampleDataUseCase(
+            AiSupport aiSupport,
+            DepartmentUseCase departmentUseCase,
+            EmployeeUseCase employeeUseCase,
+            AttendanceUseCase attendanceUseCase,
+            ObjectMapper objectMapper,
+            Clock clock
+    ) {
+        return new SampleDataUseCase(aiSupport, departmentUseCase, employeeUseCase, attendanceUseCase, objectMapper, clock);
     }
 
     @Bean
