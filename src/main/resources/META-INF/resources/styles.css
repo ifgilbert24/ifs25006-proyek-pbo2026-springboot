@@ -320,7 +320,7 @@ vaadin-text-area::part(input-field) {
 }
 
 .pr-breadcrumb a {
-    color: var(--pr-primary);
+    color: var(--lumo-primary-text-color);
     text-decoration: none;
     font-weight: 500;
 }
@@ -426,7 +426,7 @@ vaadin-text-area::part(input-field) {
 
 .pr-banner-info {
     background-color: var(--pr-primary-soft);
-    color: var(--pr-primary);
+    color: var(--lumo-primary-text-color);
     border: 1px solid var(--pr-primary-border);
 }
 
@@ -459,7 +459,7 @@ vaadin-text-area::part(input-field) {
 
 .pr-step-active {
     background-color: var(--pr-primary-soft);
-    color: var(--pr-primary);
+    color: var(--lumo-primary-text-color);
     border-color: var(--pr-primary);
     font-weight: 700;
 }

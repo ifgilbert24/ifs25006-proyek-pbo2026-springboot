@@ -145,13 +145,15 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
             }
         });
         searchBtn.setId("cmd-palette-btn");
-        searchBtn.setAriaLabel("Buka pencarian cepat (Ctrl+K)");
+        searchBtn.setAriaLabel("Cari cepat (Ctrl+K)");
+        searchBtn.getElement().setAttribute("title", "Cari cepat (Ctrl+K)");
         searchBtn.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_TERTIARY);
         searchBtn.addClickShortcut(Key.KEY_K, KeyModifier.CONTROL);
 
         Button copilotBtn = new Button("Asisten AI", VaadinIcon.MAGIC.create(), e -> aiPanel.toggle());
         copilotBtn.setId("ai-copilot-toggle");
-        copilotBtn.setAriaLabel("Buka atau tutup panel Copilot AI");
+        copilotBtn.setAriaLabel("Asisten AI Copilot");
+        copilotBtn.getElement().setAttribute("title", "Buka atau tutup panel Asisten AI");
         copilotBtn.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
 
         userBadge.addClassName("pr-small");
@@ -180,7 +182,8 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
 
         Button collapseBtn = new Button("Ciutkan Menu", VaadinIcon.ANGLE_DOUBLE_LEFT.create());
         collapseBtn.setId("sidebar-collapse-toggle");
-        collapseBtn.setAriaLabel("Ciutkan atau lebarkan sidebar");
+        collapseBtn.setAriaLabel("Ciutkan Menu navigasi");
+        collapseBtn.getElement().setAttribute("title", "Ciutkan atau lebarkan sidebar");
         collapseBtn.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_TERTIARY);
         collapseBtn.setWidthFull();
         collapseBtn.addClickListener(e -> getElement().executeJs(

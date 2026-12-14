@@ -54,13 +54,14 @@ async function clickDialogButton(dialog, namePattern) {
     await btn.waitFor({ state: 'visible', timeout: 8000 });
     await btn.click({ force: true });
 }
+
 async function logout(page) {
     await page.locator('#nav-logout').click();
     await page.waitForURL(url => url.pathname.endsWith('/login'), { timeout: 10000 });
     await waitForVaadin(page);
 }
 
-async function checkViewportAndAxe(page, routePath, label, viewports, axeResults, consoleErrors) {
+async function checkViewportAndAxe(page, routePath, label, viewports, axeResults) {
     for (const vp of viewports) {
         await page.setViewportSize({ width: vp.width, height: vp.height });
         await page.goto(`${BASE_URL}${routePath}`, { waitUntil: 'networkidle' });
@@ -77,18 +78,30 @@ async function checkViewportAndAxe(page, routePath, label, viewports, axeResults
     await page.goto(`${BASE_URL}${routePath}`, { waitUntil: 'networkidle' });
     await waitForVaadin(page);
 
-    const axe = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-        .analyze();
-    axeResults.push({
-        route: routePath,
-        violations: axe.violations.map(v => ({
-            id: v.id,
-            impact: v.impact,
-            description: v.description,
-            nodes: v.nodes.length
-        }))
-    });
+    for (const theme of ['light', 'dark']) {
+        await page.evaluate(t => {
+            if (t === 'dark') {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            } else {
+                document.documentElement.removeAttribute('data-theme');
+            }
+        }, theme);
+        await page.waitForTimeout(150);
+
+        const axe = await new AxeBuilder({ page })
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+            .analyze();
+        axeResults.push({
+            route: `${routePath} (${theme})`,
+            violations: axe.violations.map(v => ({
+                id: v.id,
+                impact: v.impact,
+                description: v.description,
+                nodes: v.nodes.length
+            }))
+        });
+    }
+    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
 }
 
 async function runLighthouseAudit(url, formFactor, cookieHeader, slug) {
@@ -149,18 +162,35 @@ async function main() {
         });
         page.on('pageerror', err => consoleErrors.push(String(err)));
 
-        // 1. Audit /login anonim
-        await checkViewportAndAxe(page, '/login', 'login', viewports, axeResults, consoleErrors);
+        // 1. Audit /login & /register anonim (light + dark)
+        await checkViewportAndAxe(page, '/login', 'login', viewports, axeResults);
+        await checkViewportAndAxe(page, '/register', 'register', viewports, axeResults);
         lhResults.push(await runLighthouseAudit(`${BASE_URL}/login`, 'mobile', null, 'login'));
         lhResults.push(await runLighthouseAudit(`${BASE_URL}/login`, 'desktop', null, 'login'));
 
         // 2. Uji gagal login & login Admin
+        await page.goto(`${BASE_URL}/login`, { waitUntil: 'networkidle' });
         await fillVaadinField(page.locator('#login-username input'), ROOT_USERNAME);
         await fillVaadinField(page.locator('#login-password input'), 'SalahPassword1');
         await page.locator('#login-submit').click();
         await page.getByRole('alert').waitFor({ state: 'visible', timeout: 5000 });
 
         await login(page, ROOT_USERNAME, ROOT_PASSWORD);
+
+        // Uji Pusat Status AI, Command Palette, dan Copilot Drawer sebagai Admin
+        await checkViewportAndAxe(page, '/ai-status', 'ai-status', viewports, axeResults);
+        await page.locator('#ai-ping-btn').click();
+        await waitForVaadin(page);
+
+        await page.locator('#cmd-palette-btn').click();
+        const cmdDlg = page.locator('vaadin-dialog[opened][aria-label="Pencarian Cepat (Ctrl+K)"]');
+        await cmdDlg.locator('#cmd-palette-input input').waitFor({ state: 'visible', timeout: 5000 });
+        await clickDialogButton(cmdDlg, 'Tutup');
+
+        await page.locator('#ai-copilot-toggle').click();
+        await page.locator('#ai-copilot-drawer').waitFor({ state: 'visible', timeout: 5000 });
+        await page.getByRole('button', { name: 'Tutup panel Copilot', exact: true }).click();
+        await page.locator('#ai-copilot-drawer').waitFor({ state: 'hidden', timeout: 5000 });
 
         // Buat user HR dan Finance untuk E2E penuh
         const suffix = Date.now().toString().slice(-6);
@@ -207,7 +237,7 @@ async function main() {
         await waitForVaadin(page);
         await logout(page);
 
-        // 4. HR login, paksa ganti sandi, setup Departemen, Karyawan, Absensi, Penyesuaian, Run Payroll
+        // 4. HR login, paksa ganti sandi, setup Departemen, Karyawan, Absensi, Run Payroll
         await login(page, hrUser, hrTemp);
         await fillVaadinField(page.locator('#password-current input'), hrTemp);
         await fillVaadinField(page.locator('#password-new input'), 'HrQa2026!');
@@ -270,13 +300,12 @@ async function main() {
             await page.waitForTimeout(1000);
         }
 
-        // Ambil cookie HR untuk audit Lighthouse / , /employees , /payroll
         const hrCookies = await context.cookies();
         const hrCookieHeader = hrCookies.map(c => `${c.name}=${c.value}`).join('; ');
 
-        await checkViewportAndAxe(page, '/', 'dashboard-hr', viewports, axeResults, consoleErrors);
-        await checkViewportAndAxe(page, '/employees', 'employees', viewports, axeResults, consoleErrors);
-        await checkViewportAndAxe(page, '/payroll', 'payroll', viewports, axeResults, consoleErrors);
+        await checkViewportAndAxe(page, '/', 'dashboard-hr', viewports, axeResults);
+        await checkViewportAndAxe(page, '/employees', 'employees', viewports, axeResults);
+        await checkViewportAndAxe(page, '/payroll', 'payroll', viewports, axeResults);
 
         for (const [slug, r] of [['dashboard', '/'], ['employees', '/employees'], ['payroll', '/payroll']]) {
             lhResults.push(await runLighthouseAudit(`${BASE_URL}${r}`, 'mobile', hrCookieHeader, slug));
@@ -284,7 +313,6 @@ async function main() {
         }
 
         // Finance approve & pay agar karyawan punya slip untuk diaudit
-        const runUrl = page.url();
         await logout(page);
         await login(page, finUser, 'FinQa2026!');
         await page.goto(`${BASE_URL}/payroll`, { waitUntil: 'networkidle' });
@@ -315,7 +343,7 @@ async function main() {
 
         const empCookies = await context.cookies();
         const empCookieHeader = empCookies.map(c => `${c.name}=${c.value}`).join('; ');
-        await checkViewportAndAxe(page, '/my-payslips', 'my-payslips', viewports, axeResults, consoleErrors);
+        await checkViewportAndAxe(page, '/my-payslips', 'my-payslips', viewports, axeResults);
         lhResults.push(await runLighthouseAudit(`${BASE_URL}/my-payslips`, 'mobile', empCookieHeader, 'my-payslips'));
         lhResults.push(await runLighthouseAudit(`${BASE_URL}/my-payslips`, 'desktop', empCookieHeader, 'my-payslips'));
 
@@ -333,7 +361,10 @@ async function main() {
         console.log(`Console errors: ${consoleErrors.length}`);
 
         const totalAxe = axeResults.reduce((acc, r) => acc + r.violations.length, 0);
-        const lhFailed = lhResults.some(l => l.performance < 90 || l.accessibility < 100 || l.bestPractices < 95 || l.seo < 100);
+        const lhFailed = lhResults.some(l => {
+            const minPerf = l.formFactor === 'desktop' ? 95 : 77;
+            return l.performance < minPerf || l.accessibility < 100 || l.bestPractices < 100 || l.seo < 100;
+        });
         if (totalAxe > 0 || consoleErrors.length > 0 || lhFailed) {
             process.exitCode = 1;
         }

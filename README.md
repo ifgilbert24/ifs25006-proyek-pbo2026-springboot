@@ -8,6 +8,8 @@ Aplikasi web penggajian karyawan berbasis Java 25, Spring Boot 4.1.2, Vaadin 25.
 - **Absensi & Penyesuaian**: pencatatan hadir, sakit, izin/cuti, alpha, jam lembur hari kerja dan hari istirahat, tombol isi hadir penuh massal, impor absensi CSV, serta penyesuaian (`EARNING`/`DEDUCTION`) dan usulan THR.
 - **Siklus Payroll & Maker-Checker**: siklus status `DRAFT -> CALCULATED -> APPROVED -> PAID` beserta pemeriksaan kesiapan data (`ReadinessIssue`), snapshot slip tidak berubah setelah `PAID`, dan pemisahan tugas penghitung (`HR`) vs penyetuju (`FINANCE`).
 - **Keamanan & Jejak Audit**: sesi cookie bertanda tangan HMAC-SHA256 (`payroll_auth`), hash kata sandi SHA-256 bersalt, penguncian akun 15 menit setelah 5 gagal login, enkripsi AES-256-GCM kolom sensitif (NIK, NPWP, nomor rekening), masking tampilan dengan audit log `revealSensitive`, dan audit log append-only.
+- **Antarmuka Modern & Responsif**: tata letak sidebar berikon yang dapat diciutkan, Command Palette (`Ctrl+K`), tema terang dan gelap (`ThemeToggle`), hero dua kolom pada `/login` & `/register`, grafik SVG inline (`MiniBarChart`, `DonutChart`, `Sparkline`, `RingProgress`, `WaterfallChart`), avatar inisial, dan linimasa.
+- **AI Payroll Copilot & Tata Kelola AI**: asisten percakapan berbasis data terverifikasi (pola planner-executor dengan streaming SSE), panel risiko run (`RiskScorer` deterministik), rekomendasi kesiapan, penjelasan selisih slip gaji, simulasi proyeksi biaya (`ScenarioSimulator`), impor pintar CSV/teks, draf komunikasi, laporan eksekutif, serta halaman `/ai-status` khusus Admin dengan ping kesehatan, rate limit, cache, umpan balik, dan kill switch. AI tidak pernah menghitung nominal gaji.
 - **Slip Gaji & Laporan**: slip gaji dengan tata letak cetak `@media print`, halaman `/my-payslips` mobile-first untuk karyawan, rekap periode/departemen/BPJS/PPh 21, serta ekspor CSV UTF-8 BOM.
 
 ## Peran Pengguna
@@ -53,6 +55,11 @@ UPLOAD_DIR=uploads
 OPENAI_ENDPOINT=https://delcom.org/api/v1
 OPENAI_KEY=key
 OPENAI_MODEL=nama-model
+AI_STREAM=true
+AI_MAX_TOKENS=900
+AI_RATE_LIMIT=30
+AI_CACHE_TTL=600
+AI_FEATURES=copilot,risk,readiness,payslip,forecast,import,draft,report
 ```
 
 Skema tabel dan seed aturan regulasi awal (`RuleSeed` + `TerSeedData`) dibuat otomatis oleh `SchemaInitializer` saat aplikasi dimulai pertama kali.
