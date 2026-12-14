@@ -33,6 +33,7 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
 
     private static boolean isStaticAsset(String uri) {
         return uri.startsWith("/VAADIN/")
+                || uri.startsWith("/lumo/")
                 || uri.startsWith("/icons/")
                 || uri.startsWith("/uploads/")
                 || uri.equals("/styles.css")

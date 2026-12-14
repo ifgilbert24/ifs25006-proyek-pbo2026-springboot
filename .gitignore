@@ -9,6 +9,7 @@ target/
 !.env.example
 uploads/
 src/main/frontend/generated/
+src/main/bundles/
 node_modules/
 node/
 .vaadin/

@@ -29,7 +29,7 @@ class SecurityHeadersFilterTest {
             verify(chain).doFilter(req, res);
         }
 
-        for (String staticPath : new String[]{"/VAADIN/build/app.js", "/icons/icon.png", "/uploads/a.png", "/styles.css", "/robots.txt"}) {
+        for (String staticPath : new String[]{"/VAADIN/build/app.js", "/lumo/lumo.css", "/icons/icon.png", "/uploads/a.png", "/styles.css", "/robots.txt"}) {
             MockHttpServletRequest req = new MockHttpServletRequest("GET", staticPath);
             MockHttpServletResponse res = new MockHttpServletResponse();
             FilterChain chain = mock(FilterChain.class);

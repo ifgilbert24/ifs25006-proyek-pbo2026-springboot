@@ -1,0 +1,13 @@
+{
+  "name": "payroll-qa",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "audit": "node run-audits.mjs"
+  },
+  "dependencies": {
+    "@axe-core/playwright": "^4.10.2",
+    "lighthouse": "^12.4.0",
+    "playwright": "^1.51.1"
+  }
+}
