@@ -1,9 +1,13 @@
 package org.delcom.ifs25006springbootpayroll.config;
 
+import org.delcom.ifs25006springbootpayroll.adapter.ai.AiMetricsTracker;
+import org.delcom.ifs25006springbootpayroll.adapter.ai.AiRateLimiter;
+import org.delcom.ifs25006springbootpayroll.adapter.ai.AiResponseCache;
 import org.delcom.ifs25006springbootpayroll.adapter.ai.OpenAiCompatibleGateway;
 import org.delcom.ifs25006springbootpayroll.adapter.export.CsvExporter;
 import org.delcom.ifs25006springbootpayroll.adapter.presenter.PayrollPresenter;
 import org.delcom.ifs25006springbootpayroll.adapter.repository.JdbcAdjustmentRepository;
+import org.delcom.ifs25006springbootpayroll.adapter.repository.JdbcAiFeedbackRepository;
 import org.delcom.ifs25006springbootpayroll.adapter.repository.JdbcAttendanceRepository;
 import org.delcom.ifs25006springbootpayroll.adapter.repository.JdbcAuditRepository;
 import org.delcom.ifs25006springbootpayroll.adapter.repository.JdbcDepartmentRepository;
@@ -21,6 +25,7 @@ import org.delcom.ifs25006springbootpayroll.adapter.storage.FileStorage;
 import org.delcom.ifs25006springbootpayroll.domain.port.IAiGateway;
 import org.delcom.ifs25006springbootpayroll.domain.port.IFieldCipher;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IAdjustmentRepository;
+import org.delcom.ifs25006springbootpayroll.domain.repository.IAiFeedbackRepository;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IAttendanceRepository;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IAuditRepository;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IDepartmentRepository;
@@ -164,6 +169,11 @@ public class AppConfig {
     }
 
     @Bean
+    public IAiFeedbackRepository aiFeedbackRepository(DataSource dataSource) {
+        return new JdbcAiFeedbackRepository(dataSource);
+    }
+
+    @Bean
     public PayrollPresenter payrollPresenter() {
         return new PayrollPresenter();
     }
@@ -299,15 +309,46 @@ public class AppConfig {
     }
 
     @Bean
+    public AiResponseCache aiResponseCache(
+            Clock clock,
+            @Value("${app.ai.cache-ttl-seconds:600}") long ttlSeconds
+    ) {
+        return new AiResponseCache(clock, ttlSeconds);
+    }
+
+    @Bean
+    public AiRateLimiter aiRateLimiter(
+            Clock clock,
+            @Value("${app.ai.rate-limit-per-hour:30}") int maxPerHour,
+            @Value("${app.ai.features:copilot,risk,readiness,payslip,forecast,import,draft,report}") String features
+    ) {
+        return new AiRateLimiter(clock, maxPerHour, features);
+    }
+
+    @Bean
+    public AiMetricsTracker aiMetricsTracker() {
+        return new AiMetricsTracker();
+    }
+
+    @Bean
     public IAiGateway aiGateway(
             @Value("${app.ai.endpoint:}") String endpoint,
             @Value("${app.ai.api-key:}") String apiKey,
             @Value("${app.ai.model:}") String model,
             @Value("${app.ai.timeout-seconds:20}") int timeoutSeconds,
             @Value("${app.ai.enabled:true}") boolean enabled,
+            @Value("${app.ai.stream:true}") boolean streamEnabled,
+            @Value("${app.ai.max-tokens:900}") int maxTokens,
+            Clock clock,
             ObjectMapper objectMapper
     ) {
-        return new OpenAiCompatibleGateway(endpoint, apiKey, model, timeoutSeconds, enabled, objectMapper);
+        java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
+                .connectTimeout(java.time.Duration.ofSeconds(Math.max(1, timeoutSeconds)))
+                .build();
+        return new OpenAiCompatibleGateway(
+                endpoint, apiKey, model, timeoutSeconds, enabled, streamEnabled, maxTokens,
+                client, objectMapper, clock, 200L
+        );
     }
 
     @Bean

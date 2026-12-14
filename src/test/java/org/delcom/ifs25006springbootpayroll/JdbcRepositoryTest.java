@@ -1,6 +1,7 @@
 package org.delcom.ifs25006springbootpayroll;
 
 import org.delcom.ifs25006springbootpayroll.adapter.repository.JdbcAdjustmentRepository;
+import org.delcom.ifs25006springbootpayroll.adapter.repository.JdbcAiFeedbackRepository;
 import org.delcom.ifs25006springbootpayroll.adapter.repository.JdbcAttendanceRepository;
 import org.delcom.ifs25006springbootpayroll.adapter.repository.JdbcAuditRepository;
 import org.delcom.ifs25006springbootpayroll.adapter.repository.JdbcDepartmentRepository;
@@ -36,6 +37,7 @@ import org.delcom.ifs25006springbootpayroll.domain.entity.SalaryRecord;
 import org.delcom.ifs25006springbootpayroll.domain.entity.TaxMethod;
 import org.delcom.ifs25006springbootpayroll.domain.entity.User;
 import org.delcom.ifs25006springbootpayroll.domain.exception.ConflictException;
+import org.delcom.ifs25006springbootpayroll.domain.model.AiFeedback;
 import org.delcom.ifs25006springbootpayroll.domain.model.AuditFilter;
 import org.delcom.ifs25006springbootpayroll.domain.model.EmployeeFilter;
 import org.delcom.ifs25006springbootpayroll.domain.model.RuleEntry;
@@ -291,6 +293,15 @@ class JdbcRepositoryTest {
         assertEquals(1, auditRepo.search(new AuditFilter(now.toLocalDate(), now.toLocalDate(), "adm", AuditAction.RUN_PAID), 0, 10).size());
         assertEquals(0, auditRepo.count(new AuditFilter(null, null, "   ", AuditAction.RUN_REJECTED)));
 
+        JdbcAiFeedbackRepository fbRepo = new JdbcAiFeedbackRepository(ds);
+        AiFeedback fb1 = fbRepo.save(new AiFeedback(0, admin.getId(), "copilot", true, null, now));
+        AiFeedback fb2 = fbRepo.save(new AiFeedback(0, hr.getId(), "risk", false, "x".repeat(320), now.plusMinutes(1)));
+        assertTrue(fb1.id() > 0);
+        assertEquals(300, fb2.reason().length());
+        assertEquals(1, fbRepo.findRecent(1).size());
+        assertEquals(1, fbRepo.countHelpful(true));
+        assertEquals(1, fbRepo.countHelpful(false));
+
         assertTrue(payRepo.deleteById(run.getId()));
         assertTrue(obRepo.deleteById(ob.getId()));
         assertTrue(adjRepo.deleteById(adj.getId()));
@@ -419,6 +430,12 @@ class JdbcRepositoryTest {
         assertThrows(IllegalStateException.class, () -> ar.append(al));
         assertThrows(IllegalStateException.class, () -> ar.search(null, 0, 10));
         assertThrows(IllegalStateException.class, () -> ar.count(null));
+
+        JdbcAiFeedbackRepository fbr = new JdbcAiFeedbackRepository(broken);
+        AiFeedback fb = new AiFeedback(0, 1, "copilot", true, "ok", now);
+        assertThrows(IllegalStateException.class, () -> fbr.save(fb));
+        assertThrows(IllegalStateException.class, () -> fbr.findRecent(10));
+        assertThrows(IllegalStateException.class, () -> fbr.countHelpful(true));
 
         Connection failingTxConn = mock(Connection.class);
         doReturn(failingTxConn).when(broken).getConnection();

@@ -24,6 +24,9 @@ import org.delcom.ifs25006springbootpayroll.domain.exception.EntityNotFoundExcep
 import org.delcom.ifs25006springbootpayroll.domain.exception.ForbiddenException;
 import org.delcom.ifs25006springbootpayroll.domain.exception.ValidationException;
 import org.delcom.ifs25006springbootpayroll.domain.model.AdjustmentDraft;
+import org.delcom.ifs25006springbootpayroll.domain.model.AiHealthStatus;
+import org.delcom.ifs25006springbootpayroll.domain.model.AiRequest;
+import org.delcom.ifs25006springbootpayroll.domain.model.AiResponse;
 import org.delcom.ifs25006springbootpayroll.domain.model.AttendanceDraft;
 import org.delcom.ifs25006springbootpayroll.domain.model.AuditFilter;
 import org.delcom.ifs25006springbootpayroll.domain.port.IAiGateway;
@@ -222,9 +225,21 @@ class AiAssistantTest {
         }
 
         @Override
-        public String complete(String systemPrompt, String userPrompt) {
-            this.lastUser = userPrompt;
-            return nextReply;
+        public AiResponse complete(AiRequest request) {
+            this.lastUser = request.messages().getLast().content();
+            return new AiResponse(nextReply, 10, 10, 5L);
+        }
+
+        @Override
+        public AiResponse stream(AiRequest request, java.util.function.Consumer<String> onToken) {
+            AiResponse resp = complete(request);
+            onToken.accept(resp.content());
+            return resp;
+        }
+
+        @Override
+        public AiHealthStatus health() {
+            return new AiHealthStatus(enabled, enabled, true, "stub", 5L, "OK");
         }
     }
 }

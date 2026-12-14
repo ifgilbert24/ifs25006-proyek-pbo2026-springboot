@@ -47,6 +47,11 @@ app:
     model: ${OPENAI_MODEL:}
     timeout-seconds: ${AI_TIMEOUT_SECONDS:20}
     enabled: ${AI_ENABLED:true}
+    stream: ${AI_STREAM:true}
+    max-tokens: ${AI_MAX_TOKENS:900}
+    rate-limit-per-hour: ${AI_RATE_LIMIT:30}
+    cache-ttl-seconds: ${AI_CACHE_TTL:600}
+    features: ${AI_FEATURES:copilot,risk,readiness,payslip,forecast,import,draft,report}
 
 vaadin:
   launch-browser: false
