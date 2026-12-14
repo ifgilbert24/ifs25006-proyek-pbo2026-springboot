@@ -12,9 +12,9 @@ import com.vaadin.flow.component.html.Paragraph;
 public class EmptyState extends Div {
 
     private static final String SVG_MARK = """
-            <svg width="48" height="48" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-              <rect x="6" y="10" width="36" height="28" rx="6" fill="#EEF2FF" stroke="#4338CA" stroke-width="2"/>
-              <path d="M14 20H34M14 26H28M14 32H22" stroke="#4338CA" stroke-width="2" stroke-linecap="round"/>
+            <svg width="56" height="56" viewBox="0 0 56 56" fill="none" aria-hidden="true">
+              <rect x="8" y="12" width="40" height="32" rx="8" fill="var(--pr-primary-soft)" stroke="var(--pr-primary)" stroke-width="2"/>
+              <path d="M16 23H40M16 30H32M16 37H25" stroke="var(--pr-primary)" stroke-width="2" stroke-linecap="round"/>
             </svg>
             """;
 

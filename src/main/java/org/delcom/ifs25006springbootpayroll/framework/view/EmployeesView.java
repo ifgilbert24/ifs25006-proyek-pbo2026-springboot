@@ -24,6 +24,7 @@ import org.delcom.ifs25006springbootpayroll.domain.entity.User;
 import org.delcom.ifs25006springbootpayroll.domain.model.EmployeeFilter;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
 import org.delcom.ifs25006springbootpayroll.framework.auth.AuthSession;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.Avatar;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.EmptyState;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.PageHeader;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.StatusBadge;
@@ -36,7 +37,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * Daftar karyawan berpaginasi di sisi server dengan pencarian nama/nomor serta filter departemen dan status.
+ * Daftar karyawan berpaginasi di sisi server dengan avatar inisial, chip filter cepat, pencarian, dan kartu responsif.
  */
 @Route(value = "employees", layout = MainLayout.class)
 @PageTitle("Karyawan - Sistem Penggajian")
@@ -102,9 +103,22 @@ public class EmployeesView extends VerticalLayout implements BeforeEnterObserver
         filterBar.setAlignItems(Alignment.END);
         filterBar.getStyle().set("flex-wrap", "wrap");
 
+        Button chipAll = chipButton("Semua", null);
+        Button chipActive = chipButton("Hanya Aktif", EmployeeStatus.ACTIVE);
+        Button chipInactive = chipButton("Nonaktif", EmployeeStatus.INACTIVE);
+        Div chips = new Div(chipAll, chipActive, chipInactive);
+        chips.addClassName("pr-filter-chips");
+
         grid.addClassName("pr-desktop-only-grid");
         grid.addColumn(Employee::getEmployeeNo).setHeader("Nomor").setAutoWidth(true);
-        grid.addColumn(Employee::getFullName).setHeader("Nama").setAutoWidth(true).setFlexGrow(1);
+        grid.addComponentColumn(e -> {
+            Span name = new Span(e.getFullName());
+            name.getStyle().set("font-weight", "600");
+            HorizontalLayout row = new HorizontalLayout(new Avatar(e.getFullName()), name);
+            row.setAlignItems(Alignment.CENTER);
+            row.setSpacing(true);
+            return row;
+        }).setHeader("Nama").setAutoWidth(true).setFlexGrow(1);
         grid.addColumn(e -> deptNames.getOrDefault(e.getDepartmentId(), "-")).setHeader("Departemen").setAutoWidth(true);
         grid.addColumn(Employee::getPositionTitle).setHeader("Jabatan").setAutoWidth(true);
         grid.addComponentColumn(e -> StatusBadge.forEmployee(e.getStatus())).setHeader("Status").setAutoWidth(true);
@@ -126,7 +140,7 @@ public class EmployeesView extends VerticalLayout implements BeforeEnterObserver
         );
         emptyState.setVisible(false);
 
-        tableCard = new PageCard(filterBar, grid, mobileCards, emptyState);
+        tableCard = new PageCard(filterBar, chips, grid, mobileCards, emptyState);
         densityBtn.addClickListener(e -> {
             compactDensity = !compactDensity;
             if (compactDensity) {
@@ -138,6 +152,13 @@ public class EmployeesView extends VerticalLayout implements BeforeEnterObserver
             }
         });
         add(tableCard);
+    }
+
+    private Button chipButton(String label, EmployeeStatus target) {
+        Button b = new Button(label, e -> statusFilter.setValue(target));
+        b.addClassName("pr-chip");
+        b.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+        return b;
     }
 
     @Override
@@ -179,8 +200,11 @@ public class EmployeesView extends VerticalLayout implements BeforeEnterObserver
             for (Employee emp : preview) {
                 Div card = new Div();
                 card.addClassName("pr-mobile-card");
-                Span title = new Span(emp.getEmployeeNo() + " - " + emp.getFullName());
+                Span title = new Span(emp.getEmployeeNo() + " · " + emp.getFullName());
                 title.getStyle().set("font-weight", "600");
+                HorizontalLayout head = new HorizontalLayout(new Avatar(emp.getFullName()), title);
+                head.setAlignItems(Alignment.CENTER);
+                head.setSpacing(true);
                 Span sub = new Span(deptNames.getOrDefault(emp.getDepartmentId(), "-") + " | " + emp.getPositionTitle());
                 sub.addClassName("pr-small");
                 Button detail = new Button("Detail", ev -> getUI().ifPresent(ui -> ui.navigate("employees/" + emp.getId())));
@@ -189,7 +213,7 @@ public class EmployeesView extends VerticalLayout implements BeforeEnterObserver
                 row.setWidthFull();
                 row.setJustifyContentMode(JustifyContentMode.BETWEEN);
                 row.setAlignItems(Alignment.CENTER);
-                card.add(title, sub, row);
+                card.add(head, sub, row);
                 mobileCards.add(card);
             }
         }

@@ -7,6 +7,7 @@ import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H2;
+import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.select.Select;
 import com.vaadin.flow.component.textfield.TextField;
@@ -49,6 +50,7 @@ public class RulesView extends VerticalLayout implements BeforeEnterObserver {
     private final Button simBtn = new Button("Simulasikan Dampak (AI)");
     private final Button addBtn = new Button("Tambah Versi Aturan");
     private final Grid<RuleEntry> ruleGrid = new Grid<>(RuleEntry.class, false);
+    private final Div ruleTimeline = new Div();
     private final Select<String> terCatSelect = new Select<>();
     private final Grid<TerRate> terGrid = new Grid<>(TerRate.class, false);
     private User actor;
@@ -101,6 +103,7 @@ public class RulesView extends VerticalLayout implements BeforeEnterObserver {
 
         add(
                 new PageCard(new H2("Parameter Regulasi"), ruleGrid),
+                new PageCard(new H2("Linimasa Versi Aturan"), ruleTimeline),
                 new PageCard(new H2("Tabel TER PP 58/2023"), terCatSelect, terGrid)
         );
     }
@@ -112,8 +115,28 @@ public class RulesView extends VerticalLayout implements BeforeEnterObserver {
             return;
         }
         addBtn.setVisible(actor.getRole().can(Permission.EDIT_RULES));
-        ruleGrid.setItems(ruleUseCase.listRules(actor));
+        var rules = ruleUseCase.listRules(actor);
+        ruleGrid.setItems(rules);
+        renderRuleTimeline(rules);
         reloadTer();
+    }
+
+    private void renderRuleTimeline(java.util.List<RuleEntry> rules) {
+        ruleTimeline.removeAll();
+        ruleTimeline.addClassName("pr-timeline");
+        rules.stream()
+                .sorted(java.util.Comparator.comparing(RuleEntry::effectiveFrom).reversed())
+                .limit(10)
+                .forEach(r -> {
+                    Div item = new Div();
+                    item.addClassName("pr-timeline-item");
+                    Span title = new Span(r.code() + " = " + r.value());
+                    title.getStyle().set("font-weight", "600");
+                    Span meta = new Span("Berlaku mulai " + presenter.date(r.effectiveFrom()) + " · " + r.sourceNote());
+                    meta.addClassName("pr-small");
+                    item.add(title, meta);
+                    ruleTimeline.add(item);
+                });
     }
 
     private void reloadTer() {
@@ -144,7 +167,9 @@ public class RulesView extends VerticalLayout implements BeforeEnterObserver {
             try {
                 ruleUseCase.addVersion(actor, code.getValue(), val.getValue(), eff.getValue(), note.getValue());
                 d.close();
-                ruleGrid.setItems(ruleUseCase.listRules(actor));
+                var updated = ruleUseCase.listRules(actor);
+                ruleGrid.setItems(updated);
+                renderRuleTimeline(updated);
                 UiHelpers.notifySuccess("Versi aturan baru ditambahkan.");
             } catch (DomainException ex) {
                 UiHelpers.notifyError(ex.getMessage());

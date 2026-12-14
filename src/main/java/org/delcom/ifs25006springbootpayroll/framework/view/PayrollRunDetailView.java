@@ -15,6 +15,8 @@ import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.progressbar.ProgressBar;
+import com.vaadin.flow.component.tabs.Tab;
+import com.vaadin.flow.component.tabs.Tabs;
 import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
@@ -38,12 +40,13 @@ import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
 import org.delcom.ifs25006springbootpayroll.framework.auth.AuthSession;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.AiInsightCard;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.ConfirmActionDialog;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.KpiCard;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.PageHeader;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.ReadinessPanel;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.RunStepper;
-import org.delcom.ifs25006springbootpayroll.framework.view.component.StatCard;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.StatusBadge;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.UiHelpers;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.WaterfallChart;
 import org.delcom.ifs25006springbootpayroll.usecase.AiAssistantUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.PayrollUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.ReportUseCase;
@@ -51,15 +54,21 @@ import org.delcom.ifs25006springbootpayroll.usecase.ReportUseCase;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 
 /**
- * Halaman detail run payroll dengan kesiapan data, penghitungan asinkron via Push, persetujuan maker-checker, dan slip.
+ * Halaman detail run payroll dengan tab ringkasan, daftar karyawan, perbandingan periode lalu, kesiapan, dan maker-checker.
  */
 @Route(value = "payroll/:id", layout = MainLayout.class)
 @PageTitle("Detail Run Payroll - Sistem Penggajian")
 public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterObserver {
+
+    private record ItemComparison(String employeeNo, String employeeName, long prevNet, long currNet, long delta, boolean flagged) {
+    }
 
     private final PayrollUseCase payrollUseCase;
     private final ReportUseCase reportUseCase;
@@ -81,6 +90,11 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
     private final AiInsightCard aiCard = new AiInsightCard("Analisis Anomali Payroll");
     private final Div statsWrap = new Div();
     private final Grid<PayrollItem> itemsGrid = new Grid<>(PayrollItem.class, false);
+    private final Grid<ItemComparison> compareGrid = new Grid<>(ItemComparison.class, false);
+    private final Div summaryPanel = new Div();
+    private final PageCard employeesPanel;
+    private final PageCard comparePanel;
+    private final PageCard filesPanel = new PageCard(new H2("Berkas & Ekspor Run"));
 
     private User actor;
     private PayrollRun currentRun;
@@ -138,7 +152,37 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
         }).setHeader("Slip").setAutoWidth(true);
         itemsGrid.setAllRowsVisible(true);
 
-        add(headerWrap, stepperWrap, staleBanner, progressCard, readinessWrap, aiCard, statsWrap, new PageCard(new H2("Daftar Slip Karyawan"), itemsGrid));
+        compareGrid.addColumn(ItemComparison::employeeNo).setHeader("Nomor").setAutoWidth(true);
+        compareGrid.addColumn(ItemComparison::employeeName).setHeader("Nama").setAutoWidth(true).setFlexGrow(1);
+        compareGrid.addColumn(c -> presenter.rupiah(c.prevNet())).setHeader("Neto Lalu").setAutoWidth(true);
+        compareGrid.addColumn(c -> presenter.rupiah(c.currNet())).setHeader("Neto Kini").setAutoWidth(true);
+        compareGrid.addColumn(c -> (c.delta() > 0 ? "+" : "") + presenter.rupiah(c.delta())).setHeader("Selisih").setAutoWidth(true);
+        compareGrid.addComponentColumn(c -> c.flagged()
+                ? StatusBadge.danger("Perubahan > 30% / Negatif")
+                : StatusBadge.info("Normal")).setHeader("Catatan").setAutoWidth(true);
+        compareGrid.setAllRowsVisible(true);
+
+        employeesPanel = new PageCard(new H2("Daftar Slip Karyawan"), itemsGrid);
+        comparePanel = new PageCard(new H2("Perbandingan vs Periode Sebelumnya"), compareGrid);
+
+        Tab summaryTab = new Tab("Ringkasan");
+        Tab empTab = new Tab("Karyawan");
+        Tab compareTab = new Tab("Perbandingan");
+        Tab filesTab = new Tab("Berkas");
+        Tabs tabs = new Tabs(summaryTab, empTab, compareTab, filesTab);
+        tabs.setWidthFull();
+        tabs.addSelectedChangeListener(e -> {
+            Tab sel = tabs.getSelectedTab();
+            summaryPanel.setVisible(sel == summaryTab || sel == empTab);
+            employeesPanel.setVisible(sel == summaryTab || sel == empTab);
+            comparePanel.setVisible(sel == compareTab);
+            filesPanel.setVisible(sel == filesTab);
+        });
+        comparePanel.setVisible(false);
+        filesPanel.setVisible(false);
+
+        add(headerWrap, stepperWrap, staleBanner, progressCard, readinessWrap, aiCard, statsWrap,
+                tabs, summaryPanel, employeesPanel, comparePanel, filesPanel);
     }
 
     @Override
@@ -184,6 +228,8 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
         }
 
         headerWrap.removeAll();
+        filesPanel.removeAll();
+        filesPanel.add(new H2("Berkas & Ekspor Run"));
         List<Component> actions = new ArrayList<>();
         actions.add(StatusBadge.forRun(currentRun.getStatus()));
 
@@ -221,8 +267,12 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
 
         if (actor.getRole().can(Permission.PAY_AND_EXPORT_BANK) && currentRun.getStatus().isLocked()) {
             String file = "transfer-bank-" + currentRun.getPeriodYear() + "-" + currentRun.getPeriodMonth() + ".csv";
-            actions.add(UiHelpers.csvDownloadAnchor("Unduh Berkas Transfer", "report-export-bank", file,
-                    () -> csvExporter.exportBankTransfer(reportUseCase.bankTransferRows(actor, runId))));
+            Component exportLink = UiHelpers.csvDownloadAnchor("Unduh Berkas Transfer", "report-export-bank", file,
+                    () -> csvExporter.exportBankTransfer(reportUseCase.bankTransferRows(actor, runId)));
+            actions.add(exportLink);
+            filesPanel.add(new Paragraph("Berkas transfer bank CSV siap diunduh untuk periode ini."));
+        } else {
+            filesPanel.add(new Paragraph("Berkas transfer bank tersedia setelah run Disetujui atau Dibayar."));
         }
 
         if (actor.getRole().can(Permission.VIEW_PAYROLL_RESULTS)
@@ -255,17 +305,57 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
 
         statsWrap.removeAll();
         Div cards = new Div(
-                new StatCard("Karyawan", String.valueOf(items.size()), "Periode ini"),
-                new StatCard("Total Bruto", presenter.rupiah(currentRun.getTotalGross()), "Semua komponen pendapatan"),
-                new StatCard("Total Potongan", presenter.rupiah(currentRun.getTotalDeductions()), "Alpha & BPJS karyawan"),
-                new StatCard("Total PPh 21", presenter.rupiah(currentRun.getTotalPph21()), "Pajak periode ini"),
-                new StatCard("Total Neto", presenter.rupiah(currentRun.getTotalNet()), "Transfer ke karyawan"),
-                new StatCard("Biaya Perusahaan", presenter.rupiah(currentRun.getTotalEmployerCost()), "Bruto + iuran perusahaan")
+                new KpiCard("Karyawan", String.valueOf(items.size()), "Periode ini", null, true, List.of()),
+                new KpiCard("Total Bruto", presenter.rupiah(currentRun.getTotalGross()), "Semua komponen pendapatan", null, true, List.of()),
+                new KpiCard("Total Potongan", presenter.rupiah(currentRun.getTotalDeductions()), "Alpha & BPJS karyawan", null, true, List.of()),
+                new KpiCard("Total PPh 21", presenter.rupiah(currentRun.getTotalPph21()), "Pajak periode ini", null, true, List.of()),
+                new KpiCard("Total Neto", presenter.rupiah(currentRun.getTotalNet()), "Transfer ke karyawan", null, true, List.of()),
+                new KpiCard("Biaya Perusahaan", presenter.rupiah(currentRun.getTotalEmployerCost()), "Bruto + iuran perusahaan", null, true, List.of())
         );
         cards.addClassName("pr-grid-cards");
         statsWrap.add(cards);
 
+        summaryPanel.removeAll();
+        if (currentRun.getTotalGross() > 0) {
+            summaryPanel.add(new PageCard(new WaterfallChart(
+                    "Alur Komposisi Bruto ke Neto",
+                    currentRun.getTotalGross(),
+                    currentRun.getTotalDeductions(),
+                    currentRun.getTotalPph21(),
+                    currentRun.getTotalNet(),
+                    presenter.compactRupiah(currentRun.getTotalGross()),
+                    presenter.compactRupiah(currentRun.getTotalDeductions()),
+                    presenter.compactRupiah(currentRun.getTotalPph21()),
+                    presenter.compactRupiah(currentRun.getTotalNet())
+            )));
+        }
+
         itemsGrid.setItems(items);
+        compareGrid.setItems(buildComparisons(items));
+    }
+
+    private List<ItemComparison> buildComparisons(List<PayrollItem> items) {
+        int currKey = currentRun.getPeriodYear() * 12 + currentRun.getPeriodMonth();
+        PayrollRun previous = payrollUseCase.listRuns(actor).stream()
+                .filter(r -> r.getId() != runId && (r.getPeriodYear() * 12 + r.getPeriodMonth()) < currKey)
+                .max(Comparator.comparingInt(r -> r.getPeriodYear() * 12 + r.getPeriodMonth()))
+                .orElse(null);
+        Map<String, PayrollItem> prevMap = previous == null
+                ? Map.of()
+                : payrollUseCase.listItems(actor, previous.getId()).stream()
+                        .collect(Collectors.toMap(PayrollItem::getEmployeeNo, i -> i, (a, b) -> a));
+
+        List<ItemComparison> list = new ArrayList<>();
+        for (PayrollItem item : items) {
+            PayrollItem prev = prevMap.get(item.getEmployeeNo());
+            long prevNet = prev == null ? 0L : prev.getNetPay();
+            long delta = item.getNetPay() - prevNet;
+            boolean flagged = item.getNetPay() < 0
+                    || (prev != null && prev.getGrossIncome() > 0
+                    && Math.abs(item.getGrossIncome() - prev.getGrossIncome()) * 100L / prev.getGrossIncome() > 30L);
+            list.add(new ItemComparison(item.getEmployeeNo(), item.getEmployeeName(), prevNet, item.getNetPay(), delta, flagged));
+        }
+        return list;
     }
 
     private void runAiAnomalyAnalysis() {

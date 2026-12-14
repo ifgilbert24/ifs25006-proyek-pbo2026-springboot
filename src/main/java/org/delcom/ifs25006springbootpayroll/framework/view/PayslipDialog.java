@@ -50,13 +50,13 @@ public class PayslipDialog extends Dialog {
         sheet.addClassName("pr-payslip-sheet");
 
         Div kop = new Div();
+        kop.addClassName("pr-payslip-kop-grad");
         kop.getStyle()
                 .set("display", "flex")
                 .set("justify-content", "space-between")
                 .set("align-items", "flex-start")
                 .set("flex-wrap", "wrap")
                 .set("gap", "0.5rem")
-                .set("padding-bottom", "0.75rem")
                 .set("margin-bottom", "0.75rem")
                 .set("border-bottom", "2px solid var(--pr-border)");
         H2 company = new H2(companyName);
