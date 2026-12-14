@@ -2,7 +2,7 @@ spring:
   application:
     name: ifs25006-proyek-pbo2026-springboot
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_DATABASE:pbo2026_payroll}
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_DATABASE:pbo2026_cashflow}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD:postgres}
     driver-class-name: org.postgresql.Driver
@@ -34,7 +34,7 @@ server:
 app:
   company-name: ${COMPANY_NAME:PT Nusantara Karya Sejahtera}
   root-username: ${ROOT_USERNAME:admin}
-  root-password: ${ROOT_PASSWORD:AdminPayroll2026}
+  root-password: ${ROOT_PASSWORD:admin}
   upload-dir: ${UPLOAD_DIR:uploads}
   cookie-secret: ${APP_COOKIE_SECRET:}
   cookie-secure: ${COOKIE_SECURE:false}

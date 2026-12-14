@@ -27,36 +27,32 @@ Aplikasi web penggajian karyawan berbasis Java 25, Spring Boot 4.1.2, Vaadin 25.
 ## Prasyarat
 
 - Java 25 (atau JDK kompatibel dengan target bytecode Java 25)
-- PostgreSQL 18 (database `pbo2026_payroll`)
+- PostgreSQL 18 (database `pbo2026_cashflow`, dapat diubah lewat `DB_DATABASE` di `.env`)
 - Node.js LTS (opsional, hanya untuk menjalankan tooling QA di folder `qa/`)
 
 ## Konfigurasi
 
-1. Buat database PostgreSQL kosong bernama `pbo2026_payroll`.
+1. Buat database PostgreSQL kosong bernama `pbo2026_cashflow` (atau sesuai `DB_DATABASE` pada `.env`).
 2. Salin `.env.example` menjadi `.env` lalu sesuaikan nilainya (jangan pernah men-commit `.env`):
 
 ```env
 APP_PORT=8080
-COMPANY_NAME=PT Nusantara Karya Sejahtera
 
+DB_CONNECTION=pgsql
 DB_HOST=localhost
 DB_PORT=5432
-DB_DATABASE=pbo2026_payroll
+DB_DATABASE=pbo2026_cashflow
 DB_USERNAME=postgres
 DB_PASSWORD=postgres
 
 ROOT_USERNAME=admin
-ROOT_PASSWORD=AdminPayroll2026
+ROOT_PASSWORD=admin
+
 UPLOAD_DIR=uploads
 
-# Wajib minimal 32 byte acak pada lingkungan production
-APP_COOKIE_SECRET=ganti-dengan-secret-minimal-32-karakter-acak
-COOKIE_SECURE=false
-
-# Kunci AES-256 base64 (32 byte)
-DATA_ENC_KEY=
-REQUIRE_ENCRYPTION=false
-CSV_DELIMITER=;
+OPENAI_ENDPOINT=https://delcom.org/api/v1
+OPENAI_KEY=key
+OPENAI_MODEL=nama-model
 ```
 
 Skema tabel dan seed aturan regulasi awal (`RuleSeed` + `TerSeedData`) dibuat otomatis oleh `SchemaInitializer` saat aplikasi dimulai pertama kali.

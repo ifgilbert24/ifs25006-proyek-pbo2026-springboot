@@ -11,7 +11,7 @@ fs.mkdirSync(REPORTS_DIR, { recursive: true });
 
 const BASE_URL = (process.env.BASE_URL || 'http://localhost:8080').replace(/\/$/, '');
 const ROOT_USERNAME = process.env.ROOT_USERNAME || 'admin';
-const ROOT_PASSWORD = process.env.ROOT_PASSWORD || 'AdminPayroll2026';
+const ROOT_PASSWORD = process.env.ROOT_PASSWORD || 'admin';
 
 function findBrowserExecutable() {
     const candidates = [
