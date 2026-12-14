@@ -41,3 +41,11 @@ Catatan keputusan yang diambil saat implementasi Sistem Penggajian Karyawan (Pay
 ## 10. Rute Publik `/register`
 - **Keputusan**: Menambahkan rute publik `/register` (`RegisterView`) beserta `AuthUseCase.registerEmployee` yang hanya membuat akun dengan peran terendah `EMPLOYEE`, serta menautkannya dari `/login`.
 - **Alasan**: Menyelaraskan struktur rute crawler standar (Path Publik: `/login`, `/register`; Path Terproteksi: `/`, `/profile`, `/users`, dan rute payroll lainnya) tanpa memberikan hak akses administratif atau HR kepada pendaftar mandiri.
+
+## 11. Peningkatan UI/UX v2.0 (Tema Gelap, Grafik SVG Inline, dan Tampilan Mobile)
+- **Keputusan**: Menambahkan toggle tema terang/gelap (`ThemeToggle` dengan token CSS `:root[data-theme="dark"]` di `styles.css`), grafik SVG inline murni (`MiniBarChart` dan `DonutChart`) pada `DashboardView` dan `ReportsView`, toggle kepadatan tabel serta daftar kartu responsif `< 768px` di `EmployeesView`, dan penyempurnaan kop/catatan cetak pada `PayslipDialog` tanpa menambah library JavaScript atau chart eksternal.
+- **Alasan**: Menjaga rasio kontras WCAG 2.2 AA (`#FFFFFF` di atas `#4338CA` pada tombol utama baik terang maupun gelap), menjaga bundle produksi Vaadin tetap ramping untuk Lighthouse, serta meningkatkan keterbacaan angka di desktop maupun ponsel.
+
+## 12. Integrasi AI OpenAI-Compatible Tanpa PII dan Human-in-the-Loop
+- **Keputusan**: Mengintegrasikan layanan AI melalui port `IAiGateway` dan adapter `OpenAiCompatibleGateway` memakai `java.net.http.HttpClient` bawaan JDK 25 serta Jackson 3 (`tools.jackson.databind.ObjectMapper`) yang sudah tersedia di classpath, terhubung ke variabel `.env` (`OPENAI_ENDPOINT`, `OPENAI_KEY`, `OPENAI_MODEL`). Seluruh prompt dibersihkan oleh `AiPromptSanitizer`, menolak pengiriman NIK/NPWP/rekening, dan seluruh fitur (analisis anomali run, penjelasan slip, ekstraksi draf absensi/penyesuaian, ringkasan audit, simulasi aturan) bersifat saran dengan konfirmasi manusia.
+- **Alasan**: Menghindari tambahan dependency pihak ketiga di `pom.xml`, menjamin 100% determinisme perhitungan pajak/BPJS tetap berada di `domain/service/`, mencegah kebocoran data pribadi (UU PDP), serta memastikan aplikasi tetap berjalan normal ketika kunci AI masih bernilai placeholder.
