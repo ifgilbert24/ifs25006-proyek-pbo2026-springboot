@@ -35,16 +35,26 @@ import org.delcom.ifs25006springbootpayroll.domain.repository.IPayrollRepository
 import org.delcom.ifs25006springbootpayroll.domain.repository.IRuleRepository;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
 import org.delcom.ifs25006springbootpayroll.usecase.AdjustmentUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.AiAdminUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.AiAssistantUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.AiSupport;
 import org.delcom.ifs25006springbootpayroll.usecase.AttendanceUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.AuditUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.AuthUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.CopilotUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.DepartmentUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.DraftMessageUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.EmployeeUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.ExecutiveReportUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.ForecastUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.PayrollUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.PayslipDiffUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.PayslipUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.ReadinessAdvisorUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.ReportUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.RiskReviewUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.RuleUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.SmartImportUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.UserAdminUseCase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -364,6 +374,97 @@ public class AppConfig {
         return new AiAssistantUseCase(
                 aiGateway, payrollRepository, payslipUseCase, auditRepository, presenter, objectMapper, clock
         );
+    }
+
+    @Bean
+    public AiSupport aiSupport(
+            IAiGateway aiGateway,
+            AiRateLimiter aiRateLimiter,
+            AiResponseCache aiResponseCache,
+            AiMetricsTracker aiMetricsTracker,
+            IEmployeeRepository employeeRepository,
+            IAuditRepository auditRepository,
+            Clock clock
+    ) {
+        return new AiSupport(aiGateway, aiRateLimiter, aiResponseCache, aiMetricsTracker, employeeRepository, auditRepository, clock);
+    }
+
+    @Bean
+    public CopilotUseCase copilotUseCase(
+            AiSupport aiSupport,
+            IPayrollRepository payrollRepository,
+            PayrollUseCase payrollUseCase,
+            ReportUseCase reportUseCase,
+            PayslipUseCase payslipUseCase,
+            IAuditRepository auditRepository,
+            PayrollPresenter presenter,
+            ObjectMapper objectMapper,
+            Clock clock
+    ) {
+        return new CopilotUseCase(aiSupport, payrollRepository, payrollUseCase, reportUseCase, payslipUseCase, auditRepository, presenter, objectMapper, clock);
+    }
+
+    @Bean
+    public RiskReviewUseCase riskReviewUseCase(AiSupport aiSupport, IPayrollRepository payrollRepository) {
+        return new RiskReviewUseCase(aiSupport, payrollRepository);
+    }
+
+    @Bean
+    public ReadinessAdvisorUseCase readinessAdvisorUseCase(AiSupport aiSupport, PayrollUseCase payrollUseCase) {
+        return new ReadinessAdvisorUseCase(aiSupport, payrollUseCase);
+    }
+
+    @Bean
+    public PayslipDiffUseCase payslipDiffUseCase(AiSupport aiSupport, PayslipUseCase payslipUseCase, PayrollPresenter presenter) {
+        return new PayslipDiffUseCase(aiSupport, payslipUseCase, presenter);
+    }
+
+    @Bean
+    public ForecastUseCase forecastUseCase(
+            AiSupport aiSupport,
+            IRuleRepository ruleRepository,
+            IPayrollRepository payrollRepository,
+            PayrollPresenter presenter,
+            Clock clock
+    ) {
+        return new ForecastUseCase(aiSupport, ruleRepository, payrollRepository, presenter, clock);
+    }
+
+    @Bean
+    public SmartImportUseCase smartImportUseCase(
+            AiSupport aiSupport,
+            IEmployeeRepository employeeRepository,
+            ObjectMapper objectMapper
+    ) {
+        return new SmartImportUseCase(aiSupport, employeeRepository, objectMapper);
+    }
+
+    @Bean
+    public DraftMessageUseCase draftMessageUseCase(AiSupport aiSupport, IPayrollRepository payrollRepository, PayrollPresenter presenter) {
+        return new DraftMessageUseCase(aiSupport, payrollRepository, presenter);
+    }
+
+    @Bean
+    public ExecutiveReportUseCase executiveReportUseCase(
+            AiSupport aiSupport,
+            IPayrollRepository payrollRepository,
+            ReportUseCase reportUseCase,
+            RiskReviewUseCase riskReviewUseCase,
+            PayrollPresenter presenter
+    ) {
+        return new ExecutiveReportUseCase(aiSupport, payrollRepository, reportUseCase, riskReviewUseCase, presenter);
+    }
+
+    @Bean
+    public AiAdminUseCase aiAdminUseCase(
+            IAiGateway aiGateway,
+            AiRateLimiter aiRateLimiter,
+            AiMetricsTracker aiMetricsTracker,
+            IAiFeedbackRepository feedbackRepository,
+            IAuditRepository auditRepository,
+            Clock clock
+    ) {
+        return new AiAdminUseCase(aiGateway, aiRateLimiter, aiMetricsTracker, feedbackRepository, auditRepository, clock);
     }
 
     @Bean

@@ -27,6 +27,7 @@ import org.delcom.ifs25006springbootpayroll.domain.entity.RunStatus;
 import org.delcom.ifs25006springbootpayroll.domain.entity.User;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
 import org.delcom.ifs25006springbootpayroll.framework.view.AdjustmentsView;
+import org.delcom.ifs25006springbootpayroll.framework.view.AiStatusView;
 import org.delcom.ifs25006springbootpayroll.framework.view.AttendanceView;
 import org.delcom.ifs25006springbootpayroll.framework.view.AuditLogView;
 import org.delcom.ifs25006springbootpayroll.framework.view.DashboardView;
@@ -66,6 +67,7 @@ import static com.github.mvysny.kaributesting.v10.LocatorJ._click;
 import static com.github.mvysny.kaributesting.v10.LocatorJ._get;
 import static com.github.mvysny.kaributesting.v10.LocatorJ._setValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
@@ -162,6 +164,15 @@ class PayrollUiFlowTest {
         UI.getCurrent().navigate("audit");
         _assertOne(AuditLogView.class);
         _click(_get(Button.class, s -> s.withId("audit-ai-summarize")));
+        UI.getCurrent().navigate("ai-status");
+        _assertOne(AiStatusView.class);
+        _click(_get(Button.class, s -> s.withId("ai-ping-btn")));
+        _click(_get(Button.class, s -> s.withId("cmd-palette-btn")));
+        Dialog cmdDlg = _get(Dialog.class);
+        _click(_get(cmdDlg, Button.class, s -> s.withText("Tutup")));
+        _click(_get(Button.class, s -> s.withId("ai-copilot-toggle")));
+        assertFalse(_get(TextField.class, s -> s.withId("ai-copilot-input")).isEnabled());
+        _click(_get(Button.class, s -> s.withId("ai-copilot-toggle")));
         UI.getCurrent().navigate("payroll");
         _assertOne(DashboardView.class);
 
@@ -259,5 +270,6 @@ class PayrollUiFlowTest {
         _click(_get(Button.class, s -> s.withText("Buka & Cetak Slip")));
         _assertOne(PayslipDialog.class);
         _click(_get(Button.class, s -> s.withId("payslip-ai-explain")));
+        _click(_get(Button.class, s -> s.withId("payslip-ai-diff")));
     }
 }

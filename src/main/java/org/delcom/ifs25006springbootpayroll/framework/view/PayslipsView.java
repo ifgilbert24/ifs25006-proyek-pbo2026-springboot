@@ -22,6 +22,7 @@ import org.delcom.ifs25006springbootpayroll.framework.view.component.PageHeader;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.StatCard;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.StatusBadge;
 import org.delcom.ifs25006springbootpayroll.usecase.AiAssistantUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.PayslipDiffUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.PayslipUseCase;
 
 import java.time.Clock;
@@ -37,6 +38,7 @@ public class PayslipsView extends VerticalLayout implements BeforeEnterObserver 
 
     private final PayslipUseCase payslipUseCase;
     private final AiAssistantUseCase aiAssistantUseCase;
+    private final PayslipDiffUseCase payslipDiffUseCase;
     private final IUserRepository userRepository;
     private final TokenSigner tokenSigner;
     private final AppConfig.AppSettings appSettings;
@@ -49,6 +51,7 @@ public class PayslipsView extends VerticalLayout implements BeforeEnterObserver 
     public PayslipsView(
             PayslipUseCase payslipUseCase,
             AiAssistantUseCase aiAssistantUseCase,
+            PayslipDiffUseCase payslipDiffUseCase,
             IUserRepository userRepository,
             TokenSigner tokenSigner,
             AppConfig.AppSettings appSettings,
@@ -57,6 +60,7 @@ public class PayslipsView extends VerticalLayout implements BeforeEnterObserver 
     ) {
         this.payslipUseCase = payslipUseCase;
         this.aiAssistantUseCase = aiAssistantUseCase;
+        this.payslipDiffUseCase = payslipDiffUseCase;
         this.userRepository = userRepository;
         this.tokenSigner = tokenSigner;
         this.appSettings = appSettings;
@@ -111,6 +115,7 @@ public class PayslipsView extends VerticalLayout implements BeforeEnterObserver 
                             entry.item(),
                             presenter,
                             aiAssistantUseCase,
+                            payslipDiffUseCase,
                             actor
                     ).open());
             openBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);

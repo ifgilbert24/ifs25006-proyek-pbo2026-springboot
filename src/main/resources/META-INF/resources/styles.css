@@ -757,6 +757,17 @@ vaadin-text-area::part(input-field) {
     transition: transform var(--pr-motion-panel);
 }
 
+@media (max-width: 767px) {
+    .pr-copilot-drawer {
+        top: 12vh;
+        left: 0;
+        width: 100vw;
+        border-left: none;
+        border-top: 1px solid var(--pr-border);
+        border-radius: var(--pr-radius-lg) var(--pr-radius-lg) 0 0;
+    }
+}
+
 .pr-copilot-messages {
     flex: 1;
     overflow-y: auto;

@@ -31,11 +31,15 @@ import org.delcom.ifs25006springbootpayroll.domain.entity.Role;
 import org.delcom.ifs25006springbootpayroll.domain.entity.User;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
 import org.delcom.ifs25006springbootpayroll.framework.auth.AuthSession;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.AiPanel;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.Avatar;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.CommandPalette;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.StatusBadge;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.ThemeToggle;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.UiHelpers;
+import org.delcom.ifs25006springbootpayroll.usecase.AiAdminUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.AiSupport;
+import org.delcom.ifs25006springbootpayroll.usecase.CopilotUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.EmployeeUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.PayrollUseCase;
 
@@ -48,7 +52,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Tata letak utama aplikasi berbasis AppLayout dengan sidebar ikon, pencarian cepat, chip periode, dan kontrol peran.
+ * Tata letak utama aplikasi berbasis AppLayout dengan sidebar ikon, Command Palette, chip periode, dan panel Copilot AI.
  */
 public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterNavigationObserver {
 
@@ -64,6 +68,7 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
             Map.entry("payroll", Set.of(Role.HR, Role.FINANCE)),
             Map.entry("reports", Set.of(Role.HR, Role.FINANCE)),
             Map.entry("users", Set.of(Role.ADMIN)),
+            Map.entry("ai-status", Set.of(Role.ADMIN)),
             Map.entry("rules", Set.of(Role.ADMIN, Role.HR, Role.FINANCE)),
             Map.entry("audit", Set.of(Role.ADMIN, Role.FINANCE))
     );
@@ -83,6 +88,7 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
     private final Span userBadge = new Span();
     private final Nav mobileNav = new Nav();
     private final CommandPalette commandPalette;
+    private final AiPanel aiPanel;
     private Role builtForRole;
     private User activeUser;
 
@@ -93,6 +99,9 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
             PayrollPresenter presenter,
             EmployeeUseCase employeeUseCase,
             PayrollUseCase payrollUseCase,
+            CopilotUseCase copilotUseCase,
+            AiAdminUseCase aiAdminUseCase,
+            AiSupport aiSupport,
             Clock clock
     ) {
         this.userRepository = userRepository;
@@ -102,6 +111,7 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
         this.payrollUseCase = payrollUseCase;
         this.clock = clock;
         this.commandPalette = new CommandPalette(employeeUseCase, payrollUseCase, presenter);
+        this.aiPanel = new AiPanel(copilotUseCase, aiAdminUseCase, aiSupport);
 
         setPrimarySection(Section.DRAWER);
 
@@ -139,6 +149,11 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
         searchBtn.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_TERTIARY);
         searchBtn.addClickShortcut(Key.KEY_K, KeyModifier.CONTROL);
 
+        Button copilotBtn = new Button("Asisten AI", VaadinIcon.MAGIC.create(), e -> aiPanel.toggle());
+        copilotBtn.setId("ai-copilot-toggle");
+        copilotBtn.setAriaLabel("Buka atau tutup panel Copilot AI");
+        copilotBtn.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
+
         userBadge.addClassName("pr-small");
         userBadge.addClassName("pr-user-label");
 
@@ -151,7 +166,7 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
 
         ThemeToggle themeToggle = new ThemeToggle();
 
-        HorizontalLayout userActions = new HorizontalLayout(periodChip, searchBtn, avatarSlot, userBadge, themeToggle, logoutBtn);
+        HorizontalLayout userActions = new HorizontalLayout(periodChip, searchBtn, copilotBtn, avatarSlot, userBadge, themeToggle, logoutBtn);
         userActions.setAlignItems(FlexComponent.Alignment.CENTER);
         userActions.setSpacing(true);
 
@@ -161,6 +176,7 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
         navbar.setAlignItems(FlexComponent.Alignment.CENTER);
         navbar.setWidthFull();
         addToNavbar(navbar);
+        addToNavbar(false, aiPanel);
 
         Button collapseBtn = new Button("Ciutkan Menu", VaadinIcon.ANGLE_DOUBLE_LEFT.create());
         collapseBtn.setId("sidebar-collapse-toggle");
@@ -223,6 +239,7 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
         String currentPath = event.getLocation().getPath();
         updateActiveLinks(navLinks, currentPath);
         updateActiveLinks(mobileLinks, currentPath);
+        aiPanel.setContext(activeUser, currentPath, extractRunId(currentPath));
     }
 
     @Override
@@ -305,6 +322,7 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
             Map<String, String> adminMenu = new LinkedHashMap<>();
             if (role == Role.ADMIN) {
                 adminMenu.put("users", "Pengguna");
+                adminMenu.put("ai-status", "Status AI");
             }
             adminMenu.put("rules", "Aturan");
             if (role == Role.ADMIN || role == Role.FINANCE) {
@@ -365,6 +383,7 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
             case "my-payslips" -> VaadinIcon.FILE_TEXT_O;
             case "profile" -> VaadinIcon.USER_CARD;
             case "users" -> VaadinIcon.KEY;
+            case "ai-status" -> VaadinIcon.COG;
             case "rules" -> VaadinIcon.SCALE;
             case "audit" -> VaadinIcon.RECORDS;
             default -> VaadinIcon.CIRCLE;
@@ -383,6 +402,7 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
             case "my-payslips" -> PayslipsView.class;
             case "profile" -> ProfileView.class;
             case "users" -> UsersView.class;
+            case "ai-status" -> AiStatusView.class;
             case "rules" -> RulesView.class;
             case "audit" -> AuditLogView.class;
             default -> DashboardView.class;
@@ -414,5 +434,16 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
                 entry.getValue().getElement().removeAttribute("aria-current");
             }
         }
+    }
+
+    private static Integer extractRunId(String path) {
+        if (path != null && path.startsWith("payroll/")) {
+            try {
+                return Integer.parseInt(path.substring("payroll/".length()));
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
     }
 }

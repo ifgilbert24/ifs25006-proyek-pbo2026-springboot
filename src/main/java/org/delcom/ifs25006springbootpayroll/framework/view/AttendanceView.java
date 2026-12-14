@@ -31,10 +31,11 @@ import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
 import org.delcom.ifs25006springbootpayroll.framework.auth.AuthSession;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.ConfirmActionDialog;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.PageHeader;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.StatusBadge;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.UiHelpers;
-import org.delcom.ifs25006springbootpayroll.usecase.AiAssistantUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.AttendanceUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.EmployeeUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.SmartImportUseCase;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -77,7 +78,7 @@ public class AttendanceView extends VerticalLayout implements BeforeEnterObserve
 
     private final AttendanceUseCase attendanceUseCase;
     private final EmployeeUseCase employeeUseCase;
-    private final AiAssistantUseCase aiAssistantUseCase;
+    private final SmartImportUseCase smartImportUseCase;
     private final IPayrollRepository payrollRepository;
     private final IUserRepository userRepository;
     private final TokenSigner tokenSigner;
@@ -99,7 +100,7 @@ public class AttendanceView extends VerticalLayout implements BeforeEnterObserve
     public AttendanceView(
             AttendanceUseCase attendanceUseCase,
             EmployeeUseCase employeeUseCase,
-            AiAssistantUseCase aiAssistantUseCase,
+            SmartImportUseCase smartImportUseCase,
             IPayrollRepository payrollRepository,
             IUserRepository userRepository,
             TokenSigner tokenSigner,
@@ -108,7 +109,7 @@ public class AttendanceView extends VerticalLayout implements BeforeEnterObserve
     ) {
         this.attendanceUseCase = attendanceUseCase;
         this.employeeUseCase = employeeUseCase;
-        this.aiAssistantUseCase = aiAssistantUseCase;
+        this.smartImportUseCase = smartImportUseCase;
         this.payrollRepository = payrollRepository;
         this.userRepository = userRepository;
         this.tokenSigner = tokenSigner;
@@ -314,39 +315,40 @@ public class AttendanceView extends VerticalLayout implements BeforeEnterObserve
 
     private void openAiImportDialog() {
         Dialog d = new Dialog();
-        d.setHeaderTitle("Impor Absensi dari Catatan Teks (AI)");
-        d.setWidth("min(760px, 95vw)");
+        d.setHeaderTitle("Impor Pintar Absensi (CSV atau Catatan Teks)");
+        d.setWidth("min(800px, 95vw)");
 
-        TextArea notesArea = new TextArea("Tempel catatan absensi bebas (pakai nomor karyawan seperti EMP-0001, tanpa NIK/NPWP)");
+        TextArea notesArea = new TextArea("Tempel CSV dengan header apa pun atau catatan bebas (pakai nomor karyawan EMP-0001)");
         notesArea.setWidthFull();
         notesArea.setMinHeight("130px");
-        notesArea.setPlaceholder("EMP-0001 hadir 20 hari, sakit 2 hari, lembur hari kerja 3.5 jam");
+        notesArea.setPlaceholder("no_karyawan;hadir;sakit;lembur_kerja\nEMP-0001;22;0;2.5");
 
-        Grid<AttendanceDraft> previewGrid = new Grid<>(AttendanceDraft.class, false);
-        previewGrid.addColumn(AttendanceDraft::employeeNo).setHeader("Nomor").setAutoWidth(true);
-        previewGrid.addColumn(AttendanceDraft::presentDays).setHeader("Hadir");
-        previewGrid.addColumn(AttendanceDraft::sickDays).setHeader("Sakit");
-        previewGrid.addColumn(AttendanceDraft::leaveDays).setHeader("Izin");
-        previewGrid.addColumn(AttendanceDraft::absentDays).setHeader("Alpha");
-        previewGrid.addColumn(AttendanceDraft::overtimeWeekdayHours).setHeader("Lembur Kerja");
-        previewGrid.addColumn(AttendanceDraft::overtimeRestdayHours).setHeader("Lembur Libur");
+        Grid<SmartImportUseCase.ImportPreviewRow> previewGrid = new Grid<>(SmartImportUseCase.ImportPreviewRow.class, false);
+        previewGrid.addColumn(r -> r.draft().employeeNo()).setHeader("Nomor").setAutoWidth(true);
+        previewGrid.addColumn(r -> r.draft().presentDays()).setHeader("Hadir");
+        previewGrid.addColumn(r -> r.draft().sickDays()).setHeader("Sakit");
+        previewGrid.addColumn(r -> r.draft().leaveDays()).setHeader("Izin");
+        previewGrid.addColumn(r -> r.draft().absentDays()).setHeader("Alpha");
+        previewGrid.addColumn(r -> r.draft().overtimeWeekdayHours()).setHeader("Lembur Kerja");
+        previewGrid.addComponentColumn(r -> r.valid() ? StatusBadge.info("Valid") : StatusBadge.danger(r.errorReason()))
+                .setHeader("Validasi").setAutoWidth(true);
         previewGrid.setAllRowsVisible(true);
         previewGrid.setVisible(false);
 
-        List<AttendanceDraft> draftsHolder = new ArrayList<>();
-        Button applyBtn = new Button("Terapkan ke Tabel");
+        List<SmartImportUseCase.ImportPreviewRow> rowsHolder = new ArrayList<>();
+        Button applyBtn = new Button("Terapkan Baris Valid ke Tabel");
         applyBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
         applyBtn.setEnabled(false);
 
-        Button parseBtn = new Button("Ekstrak Draf (AI)", e -> {
+        Button parseBtn = new Button("Pratinjau Impor Pintar", e -> {
             try {
-                List<AttendanceDraft> parsed = aiAssistantUseCase.parseAttendanceNotes(actor, notesArea.getValue());
-                draftsHolder.clear();
-                draftsHolder.addAll(parsed);
+                List<SmartImportUseCase.ImportPreviewRow> parsed = smartImportUseCase.preview(actor, notesArea.getValue());
+                rowsHolder.clear();
+                rowsHolder.addAll(parsed);
                 previewGrid.setItems(parsed);
                 previewGrid.setVisible(!parsed.isEmpty());
-                applyBtn.setEnabled(!parsed.isEmpty());
-                UiHelpers.notifySuccess("Ditemukan " + parsed.size() + " baris draf untuk ditinjau.");
+                applyBtn.setEnabled(parsed.stream().anyMatch(SmartImportUseCase.ImportPreviewRow::valid));
+                UiHelpers.notifySuccess("Ditemukan " + parsed.size() + " baris untuk pratinjau.");
             } catch (DomainException ex) {
                 UiHelpers.notifyError(ex.getMessage());
             }
@@ -357,7 +359,11 @@ public class AttendanceView extends VerticalLayout implements BeforeEnterObserve
             Map<String, AttendanceRowModel> byNo = currentRows.stream()
                     .collect(Collectors.toMap(r -> r.employee.getEmployeeNo().toUpperCase(), Function.identity(), (a, b) -> a));
             int applied = 0;
-            for (AttendanceDraft draft : draftsHolder) {
+            for (SmartImportUseCase.ImportPreviewRow row : rowsHolder) {
+                if (!row.valid()) {
+                    continue;
+                }
+                AttendanceDraft draft = row.draft();
                 AttendanceRowModel target = byNo.get(draft.employeeNo().toUpperCase());
                 if (target != null) {
                     target.presentDays = draft.presentDays();
@@ -371,7 +377,7 @@ public class AttendanceView extends VerticalLayout implements BeforeEnterObserve
             }
             grid.getDataProvider().refreshAll();
             d.close();
-            UiHelpers.notifySuccess("Diterapkan " + applied + " baris ke tabel. Periksa lalu klik Simpan Semua Baris.");
+            UiHelpers.notifySuccess("Diterapkan " + applied + " baris valid. Klik Simpan Semua Baris untuk menyimpan.");
         });
 
         d.add(new VerticalLayout(notesArea, parseBtn, previewGrid));

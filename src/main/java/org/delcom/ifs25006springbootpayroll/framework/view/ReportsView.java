@@ -1,12 +1,19 @@
 package org.delcom.ifs25006springbootpayroll.framework.view;
 
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.combobox.ComboBox;
+import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.select.Select;
 import com.vaadin.flow.component.tabs.Tab;
 import com.vaadin.flow.component.tabs.Tabs;
+import com.vaadin.flow.component.textfield.IntegerField;
+import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.PageTitle;
@@ -16,7 +23,9 @@ import org.delcom.ifs25006springbootpayroll.adapter.presenter.PayrollPresenter;
 import org.delcom.ifs25006springbootpayroll.adapter.security.TokenSigner;
 import org.delcom.ifs25006springbootpayroll.domain.entity.PayrollRun;
 import org.delcom.ifs25006springbootpayroll.domain.entity.Permission;
+import org.delcom.ifs25006springbootpayroll.domain.entity.PtkpStatus;
 import org.delcom.ifs25006springbootpayroll.domain.entity.User;
+import org.delcom.ifs25006springbootpayroll.domain.exception.DomainException;
 import org.delcom.ifs25006springbootpayroll.domain.model.BpjsRecapRow;
 import org.delcom.ifs25006springbootpayroll.domain.model.DepartmentSummary;
 import org.delcom.ifs25006springbootpayroll.domain.model.PeriodSummary;
@@ -25,16 +34,20 @@ import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
 import org.delcom.ifs25006springbootpayroll.framework.auth.AuthSession;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.DonutChart;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.EmptyState;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.KpiCard;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.MarkdownView;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.PageHeader;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.StatCard;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.UiHelpers;
+import org.delcom.ifs25006springbootpayroll.usecase.DraftMessageUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.ForecastUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.PayrollUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.ReportUseCase;
 
 import java.util.List;
 
 /**
- * Laporan rekap penggajian per periode, departemen, BPJS, PPh 21, dan ekspor CSV.
+ * Laporan rekap penggajian per periode, departemen, BPJS, PPh 21, simulasi biaya, dan draf komunikasi.
  */
 @Route(value = "reports", layout = MainLayout.class)
 @PageTitle("Laporan - Sistem Penggajian")
@@ -42,6 +55,8 @@ public class ReportsView extends VerticalLayout implements BeforeEnterObserver {
 
     private final ReportUseCase reportUseCase;
     private final PayrollUseCase payrollUseCase;
+    private final ForecastUseCase forecastUseCase;
+    private final DraftMessageUseCase draftMessageUseCase;
     private final CsvExporter csvExporter;
     private final IUserRepository userRepository;
     private final TokenSigner tokenSigner;
@@ -53,7 +68,8 @@ public class ReportsView extends VerticalLayout implements BeforeEnterObserver {
             new Tab("Rekap Periode"),
             new Tab("Per Departemen"),
             new Tab("BPJS"),
-            new Tab("PPh 21")
+            new Tab("PPh 21"),
+            new Tab("Simulasi Biaya")
     );
     private final Div contentWrap = new Div();
     private final EmptyState emptyState = new EmptyState(
@@ -66,6 +82,8 @@ public class ReportsView extends VerticalLayout implements BeforeEnterObserver {
     public ReportsView(
             ReportUseCase reportUseCase,
             PayrollUseCase payrollUseCase,
+            ForecastUseCase forecastUseCase,
+            DraftMessageUseCase draftMessageUseCase,
             CsvExporter csvExporter,
             IUserRepository userRepository,
             TokenSigner tokenSigner,
@@ -73,6 +91,8 @@ public class ReportsView extends VerticalLayout implements BeforeEnterObserver {
     ) {
         this.reportUseCase = reportUseCase;
         this.payrollUseCase = payrollUseCase;
+        this.forecastUseCase = forecastUseCase;
+        this.draftMessageUseCase = draftMessageUseCase;
         this.csvExporter = csvExporter;
         this.userRepository = userRepository;
         this.tokenSigner = tokenSigner;
@@ -82,7 +102,7 @@ public class ReportsView extends VerticalLayout implements BeforeEnterObserver {
         setSpacing(true);
         setWidthFull();
 
-        add(new PageHeader("Laporan Payroll", "Rekapitulasi biaya gaji, BPJS, PPh 21, dan ekspor berkas transfer CSV."));
+        add(new PageHeader("Laporan Payroll", "Rekapitulasi biaya gaji, BPJS, PPh 21, simulasi anggaran, dan ekspor CSV."));
 
         runSelect.setItemLabelGenerator(r -> presenter.periodLabel(r.getPeriodYear(), r.getPeriodMonth())
                 + " (" + presenter.statusLabel(r.getStatus()) + ")");
@@ -132,14 +152,90 @@ public class ReportsView extends VerticalLayout implements BeforeEnterObserver {
             exportBar.add(UiHelpers.csvDownloadAnchor("Ekspor Transfer Bank CSV", "report-export-bank", "transfer-bank-" + suffix,
                     () -> csvExporter.exportBankTransfer(reportUseCase.bankTransferRows(actor, runId))));
         }
+        Button draftBtn = new Button("Draf Pengumuman (AI)", e -> openDraftDialog(runId));
+        draftBtn.setId("report-ai-draft");
+        draftBtn.addThemeVariants(ButtonVariant.LUMO_CONTRAST);
+        exportBar.add(draftBtn);
 
         switch (tabs.getSelectedIndex()) {
             case 0 -> renderPeriodTab(runId);
             case 1 -> renderDepartmentTab(runId);
             case 2 -> renderBpjsTab(runId);
             case 3 -> renderPphTab(runId);
+            case 4 -> renderForecastTab();
             default -> renderPeriodTab(runId);
         }
+    }
+
+    private void renderForecastTab() {
+        IntegerField countField = new IntegerField("Tambah Karyawan");
+        countField.setValue(5);
+        countField.setMin(1);
+        IntegerField salaryField = new IntegerField("Gaji Pokok/Bln (Rp)");
+        salaryField.setValue(8_000_000);
+        salaryField.setMin(1_000_000);
+        Select<PtkpStatus> ptkpSelect = new Select<>();
+        ptkpSelect.setLabel("PTKP");
+        ptkpSelect.setItems(PtkpStatus.values());
+        ptkpSelect.setValue(PtkpStatus.K0);
+        IntegerField monthsField = new IntegerField("Proyeksi (Bulan)");
+        monthsField.setValue(6);
+        monthsField.setMin(1);
+        monthsField.setMax(12);
+        Checkbox thrBox = new Checkbox("Sertakan THR 1 bulan", true);
+        Checkbox aiBox = new Checkbox("Tambah narasi AI", false);
+
+        Div outWrap = new Div();
+        Button runSim = new Button("Hitung Simulasi", e -> {
+            outWrap.removeAll();
+            try {
+                ForecastUseCase.ForecastResult res = forecastUseCase.simulateHire(
+                        actor,
+                        "Rekrutmen Baru",
+                        countField.getValue() == null ? 1 : countField.getValue(),
+                        salaryField.getValue() == null ? 5_000_000L : salaryField.getValue(),
+                        ptkpSelect.getValue(),
+                        monthsField.getValue() == null ? 6 : monthsField.getValue(),
+                        Boolean.TRUE.equals(thrBox.getValue()),
+                        Boolean.TRUE.equals(aiBox.getValue())
+                );
+                Div cards = new Div(
+                        new KpiCard("Biaya Perusahaan / Bln", presenter.rupiah(res.scenario().monthlyEmployerCost()), "Simulasi deterministik", null, true, List.of()),
+                        new KpiCard("PPh 21 / Bln", presenter.rupiah(res.scenario().monthlyPph21()), res.scenario().employeeCount() + " karyawan", null, true, List.of()),
+                        new KpiCard("Total Proyeksi " + res.scenario().months() + " Bln", presenter.rupiah(res.scenario().projectedTotalCost()), "Termasuk asumsi THR", null, true, List.of())
+                );
+                cards.addClassName("pr-grid-cards");
+                outWrap.add(cards);
+                if (!res.aiCommentary().isBlank()) {
+                    outWrap.add(new MarkdownView(res.aiCommentary()));
+                }
+            } catch (DomainException ex) {
+                UiHelpers.notifyError(ex.getMessage());
+            }
+        });
+        runSim.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+
+        HorizontalLayout form = new HorizontalLayout(countField, salaryField, ptkpSelect, monthsField, thrBox, aiBox, runSim);
+        form.setAlignItems(Alignment.END);
+        form.getStyle().set("flex-wrap", "wrap");
+        contentWrap.add(form, outWrap);
+    }
+
+    private void openDraftDialog(int runId) {
+        Dialog d = new Dialog();
+        d.setHeaderTitle("Draf Pengumuman Payroll (AI)");
+        d.setWidth("min(680px, 95vw)");
+        TextArea area = new TextArea("Draf (dapat disunting sebelum disalin)");
+        area.setWidthFull();
+        area.setMinHeight("220px");
+        try {
+            area.setValue(draftMessageUseCase.generate(actor, DraftMessageUseCase.DraftKind.ANNOUNCEMENT, runId));
+        } catch (DomainException ex) {
+            area.setValue(ex.getMessage());
+        }
+        d.add(area);
+        d.getFooter().add(new Button("Tutup", e -> d.close()));
+        d.open();
     }
 
     private void renderPeriodTab(int runId) {

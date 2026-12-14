@@ -186,6 +186,7 @@ public class CommandPalette extends Dialog {
         list.add(new Entry(VaadinIcon.USER_CARD, "Profil", "Akun dan keamanan kata sandi", "profile"));
         if (role == Role.ADMIN) {
             list.add(new Entry(VaadinIcon.KEY, "Pengguna", "Kelola akun dan peran", "users"));
+            list.add(new Entry(VaadinIcon.COG, "Pusat Status AI", "Kesehatan endpoint, fitur AI, dan kill switch", "ai-status"));
         }
         if (role == Role.ADMIN || role == Role.HR || role == Role.FINANCE) {
             list.add(new Entry(VaadinIcon.SCALE, "Aturan", "Parameter TER, BPJS, dan lembur", "rules"));

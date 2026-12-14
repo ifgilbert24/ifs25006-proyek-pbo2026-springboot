@@ -13,6 +13,8 @@ import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Paragraph;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.progressbar.ProgressBar;
 import com.vaadin.flow.component.tabs.Tab;
@@ -36,11 +38,14 @@ import org.delcom.ifs25006springbootpayroll.domain.entity.User;
 import org.delcom.ifs25006springbootpayroll.domain.exception.DomainException;
 import org.delcom.ifs25006springbootpayroll.domain.model.BankMismatchWarning;
 import org.delcom.ifs25006springbootpayroll.domain.model.ReadinessIssue;
+import org.delcom.ifs25006springbootpayroll.domain.model.RiskItem;
+import org.delcom.ifs25006springbootpayroll.domain.model.RiskReport;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IUserRepository;
 import org.delcom.ifs25006springbootpayroll.framework.auth.AuthSession;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.AiInsightCard;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.ConfirmActionDialog;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.KpiCard;
+import org.delcom.ifs25006springbootpayroll.framework.view.component.MarkdownView;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.PageHeader;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.ReadinessPanel;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.RunStepper;
@@ -48,8 +53,13 @@ import org.delcom.ifs25006springbootpayroll.framework.view.component.StatusBadge
 import org.delcom.ifs25006springbootpayroll.framework.view.component.UiHelpers;
 import org.delcom.ifs25006springbootpayroll.framework.view.component.WaterfallChart;
 import org.delcom.ifs25006springbootpayroll.usecase.AiAssistantUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.DraftMessageUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.ExecutiveReportUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.PayrollUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.PayslipDiffUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.ReadinessAdvisorUseCase;
 import org.delcom.ifs25006springbootpayroll.usecase.ReportUseCase;
+import org.delcom.ifs25006springbootpayroll.usecase.RiskReviewUseCase;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -61,7 +71,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 /**
- * Halaman detail run payroll dengan tab ringkasan, daftar karyawan, perbandingan periode lalu, kesiapan, dan maker-checker.
+ * Halaman detail run payroll dengan kesiapan, skor risiko, laporan eksekutif AI, perbandingan periode, dan maker-checker.
  */
 @Route(value = "payroll/:id", layout = MainLayout.class)
 @PageTitle("Detail Run Payroll - Sistem Penggajian")
@@ -73,6 +83,11 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
     private final PayrollUseCase payrollUseCase;
     private final ReportUseCase reportUseCase;
     private final AiAssistantUseCase aiAssistantUseCase;
+    private final RiskReviewUseCase riskReviewUseCase;
+    private final ReadinessAdvisorUseCase readinessAdvisorUseCase;
+    private final DraftMessageUseCase draftMessageUseCase;
+    private final ExecutiveReportUseCase executiveReportUseCase;
+    private final PayslipDiffUseCase payslipDiffUseCase;
     private final CsvExporter csvExporter;
     private final IUserRepository userRepository;
     private final TokenSigner tokenSigner;
@@ -87,7 +102,7 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
     private final ProgressBar progressBar = new ProgressBar();
     private final Paragraph progressLabel = new Paragraph();
     private final Div readinessWrap = new Div();
-    private final AiInsightCard aiCard = new AiInsightCard("Analisis Anomali Payroll");
+    private final AiInsightCard aiCard = new AiInsightCard("Analisis Anomali & Risiko Payroll");
     private final Div statsWrap = new Div();
     private final Grid<PayrollItem> itemsGrid = new Grid<>(PayrollItem.class, false);
     private final Grid<ItemComparison> compareGrid = new Grid<>(ItemComparison.class, false);
@@ -104,6 +119,11 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
             PayrollUseCase payrollUseCase,
             ReportUseCase reportUseCase,
             AiAssistantUseCase aiAssistantUseCase,
+            RiskReviewUseCase riskReviewUseCase,
+            ReadinessAdvisorUseCase readinessAdvisorUseCase,
+            DraftMessageUseCase draftMessageUseCase,
+            ExecutiveReportUseCase executiveReportUseCase,
+            PayslipDiffUseCase payslipDiffUseCase,
             CsvExporter csvExporter,
             IUserRepository userRepository,
             TokenSigner tokenSigner,
@@ -114,6 +134,11 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
         this.payrollUseCase = payrollUseCase;
         this.reportUseCase = reportUseCase;
         this.aiAssistantUseCase = aiAssistantUseCase;
+        this.riskReviewUseCase = riskReviewUseCase;
+        this.readinessAdvisorUseCase = readinessAdvisorUseCase;
+        this.draftMessageUseCase = draftMessageUseCase;
+        this.executiveReportUseCase = executiveReportUseCase;
+        this.payslipDiffUseCase = payslipDiffUseCase;
         this.csvExporter = csvExporter;
         this.userRepository = userRepository;
         this.tokenSigner = tokenSigner;
@@ -146,7 +171,8 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
         itemsGrid.addColumn(i -> presenter.rupiah(i.getNetPay())).setHeader("Neto").setAutoWidth(true);
         itemsGrid.addComponentColumn(item -> {
             Button viewBtn = new Button("Lihat Slip",
-                    e -> new PayslipDialog(appSettings.companyName(), currentRun, item, presenter, aiAssistantUseCase, actor).open());
+                    e -> new PayslipDialog(appSettings.companyName(), currentRun, item, presenter,
+                            aiAssistantUseCase, payslipDiffUseCase, actor).open());
             viewBtn.addThemeVariants(ButtonVariant.LUMO_SMALL);
             return viewBtn;
         }).setHeader("Slip").setAutoWidth(true);
@@ -281,6 +307,10 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
             aiAnalyzeBtn.setId("run-ai-analyze");
             aiAnalyzeBtn.addThemeVariants(ButtonVariant.LUMO_CONTRAST);
             actions.add(aiAnalyzeBtn);
+
+            Button execBtn = new Button("Laporan Eksekutif (AI)", e -> openExecutiveReportDialog());
+            execBtn.setId("run-exec-report");
+            actions.add(execBtn);
         }
 
         aiCard.setVisible(false);
@@ -301,6 +331,12 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
         readinessWrap.removeAll();
         if (!currentRun.getStatus().isLocked()) {
             readinessWrap.add(new ReadinessPanel(readinessIssues));
+            if (!readinessIssues.isEmpty() && actor.getRole().can(Permission.MANAGE_PAYROLL_RUN)) {
+                Button fixBtn = new Button("Perbaiki Kesiapan (AI)", e -> openReadinessAdvisorDialog());
+                fixBtn.setId("run-readiness-ai");
+                fixBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
+                readinessWrap.add(fixBtn);
+            }
         }
 
         statsWrap.removeAll();
@@ -316,6 +352,17 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
         statsWrap.add(cards);
 
         summaryPanel.removeAll();
+        if (!items.isEmpty()) {
+            RiskReport risk = riskReviewUseCase.scoreOnly(actor, runId);
+            Span scoreBadge = risk.totalScore() >= 30
+                    ? StatusBadge.danger("Skor Risiko: " + risk.totalScore() + "/100")
+                    : StatusBadge.info("Skor Risiko: " + risk.totalScore() + "/100");
+            PageCard riskCard = new PageCard(new H2("Panel Risiko Run (Deterministik)"), scoreBadge, new Paragraph(risk.summaryNote()));
+            for (RiskItem ri : risk.items().stream().limit(5).toList()) {
+                riskCard.add(new Span(ri.employeeNo() + " [" + ri.severity() + "] " + ri.detail()));
+            }
+            summaryPanel.add(riskCard);
+        }
         if (currentRun.getTotalGross() > 0) {
             summaryPanel.add(new PageCard(new WaterfallChart(
                     "Alur Komposisi Bruto ke Neto",
@@ -360,11 +407,57 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
 
     private void runAiAnomalyAnalysis() {
         try {
-            String insight = aiAssistantUseCase.analyzePayrollRun(actor, runId);
-            aiCard.showResult("Analisis Anomali Run " + presenter.periodLabel(currentRun.getPeriodYear(), currentRun.getPeriodMonth()), insight);
+            RiskReviewUseCase.RiskReviewResult review = riskReviewUseCase.analyzeWithNarrative(actor, runId);
+            aiCard.showResult("Ulasan Risiko Run (Skor " + review.report().totalScore() + "/100)", review.aiNarrative());
         } catch (DomainException ex) {
             aiCard.showDisabledOrError(ex.getMessage());
         }
+    }
+
+    private void openReadinessAdvisorDialog() {
+        Dialog d = new Dialog();
+        d.setHeaderTitle("Rekomendasi Perbaikan Kesiapan (AI)");
+        d.setWidth("min(680px, 95vw)");
+        VerticalLayout body = new VerticalLayout();
+        try {
+            ReadinessAdvisorUseCase.ReadinessAdvice advice = readinessAdvisorUseCase.advise(
+                    actor, currentRun.getPeriodYear(), currentRun.getPeriodMonth());
+            body.add(new MarkdownView(advice.aiSummary()));
+            for (ReadinessAdvisorUseCase.ActionableIssue ai : advice.issues()) {
+                Button jump = new Button(ai.routeLabel(), ev -> {
+                    d.close();
+                    getUI().ifPresent(ui -> ui.navigate(ai.targetRoute()));
+                });
+                HorizontalLayout row = new HorizontalLayout(StatusBadge.forSeverity(ai.issue().severity()),
+                        new Span(ai.issue().message()), jump);
+                row.setAlignItems(Alignment.CENTER);
+                body.add(row);
+            }
+        } catch (DomainException ex) {
+            body.add(new Paragraph(ex.getMessage()));
+        }
+        d.add(body);
+        d.getFooter().add(new Button("Tutup", e -> d.close()));
+        d.open();
+    }
+
+    private void openExecutiveReportDialog() {
+        Dialog d = new Dialog();
+        d.setHeaderTitle("Laporan Eksekutif Bulanan (AI)");
+        d.setWidth("min(760px, 95vw)");
+        try {
+            ExecutiveReportUseCase.ExecutiveReportResult res = executiveReportUseCase.generate(actor, runId);
+            d.add(
+                    res.numbersVerified() ? StatusBadge.info("Angka terverifikasi") : StatusBadge.danger("Perlu dicek"),
+                    new MarkdownView(res.narrative())
+            );
+        } catch (DomainException ex) {
+            d.add(new Paragraph(ex.getMessage()));
+        }
+        Button printBtn = new Button("Cetak", e -> getUI().ifPresent(ui -> ui.getPage().executeJs("window.print()")));
+        printBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        d.getFooter().add(new Button("Tutup", e -> d.close()), printBtn);
+        d.open();
     }
 
     private void startCalculation(Button calcBtn) {
@@ -436,7 +529,15 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
         d.setHeaderTitle("Tolak Run Payroll");
         TextArea reasonArea = new TextArea("Alasan Penolakan (minimal 5 karakter)");
         reasonArea.setWidthFull();
-        d.add(reasonArea);
+        Button draftBtn = new Button("Bantu Susun Alasan (AI)", e -> {
+            try {
+                reasonArea.setValue(draftMessageUseCase.generate(actor, DraftMessageUseCase.DraftKind.REJECT_REASON, runId));
+            } catch (DomainException ex) {
+                UiHelpers.notifyError(ex.getMessage());
+            }
+        });
+        draftBtn.addThemeVariants(ButtonVariant.LUMO_CONTRAST, ButtonVariant.LUMO_SMALL);
+        d.add(new VerticalLayout(reasonArea, draftBtn));
         Button cancel = new Button("Batal", e -> d.close());
         Button confirm = new Button("Tolak & Kembalikan ke Draf", e -> {
             try {
