@@ -13,6 +13,7 @@ public class RunStepper extends Div {
 
     public RunStepper(RunStatus currentStatus) {
         addClassName("pr-stepper");
+        setWidthFull();
         getElement().setAttribute("aria-label", "Tahapan run payroll");
         RunStatus[] steps = RunStatus.values();
         int currentOrdinal = currentStatus.ordinal();

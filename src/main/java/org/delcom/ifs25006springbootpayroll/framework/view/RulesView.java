@@ -101,6 +101,7 @@ public class RulesView extends VerticalLayout implements BeforeEnterObserver {
         terGrid.addColumn(r -> presenter.date(r.effectiveFrom())).setHeader("Berlaku Mulai").setAutoWidth(true);
         terGrid.setPageSize(15);
 
+        ruleTimeline.setWidthFull();
         add(
                 new PageCard(new H2("Parameter Regulasi"), ruleGrid),
                 new PageCard(new H2("Linimasa Versi Aturan"), ruleTimeline),
@@ -150,6 +151,7 @@ public class RulesView extends VerticalLayout implements BeforeEnterObserver {
         Dialog d = new Dialog();
         d.setHeaderTitle("Tambah Versi Aturan Baru");
         Div warn = new Div();
+        warn.setWidthFull();
         warn.addClassName("pr-banner");
         warn.addClassName("pr-banner-warn");
         warn.setText("Versi baru berlaku mulai tanggal efektif ke depan dan tidak mengubah slip yang sudah Disetujui atau Dibayar.");

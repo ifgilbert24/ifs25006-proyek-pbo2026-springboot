@@ -328,8 +328,10 @@ async function main() {
         if (await page.locator('#run-pay').isVisible()) {
             await page.locator('#run-pay').click();
             const payDlg = page.locator('vaadin-dialog[opened]');
-            await payDlg.locator('vaadin-checkbox').click({ force: true });
-            await clickDialogButton(payDlg, 'Konfirmasi Dibayar');
+            await payDlg.getByRole('checkbox').check();
+            await waitForVaadin(page);
+            await payDlg.getByRole('button', { name: 'Konfirmasi Dibayar' }).click();
+            await payDlg.waitFor({ state: 'hidden', timeout: 8000 });
             await waitForVaadin(page);
         }
         await logout(page);

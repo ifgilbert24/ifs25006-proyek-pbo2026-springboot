@@ -186,6 +186,7 @@ public class ReportsView extends VerticalLayout implements BeforeEnterObserver {
         Checkbox aiBox = new Checkbox("Tambah narasi AI", false);
 
         Div outWrap = new Div();
+        outWrap.setWidthFull();
         Button runSim = new Button("Hitung Simulasi", e -> {
             outWrap.removeAll();
             try {

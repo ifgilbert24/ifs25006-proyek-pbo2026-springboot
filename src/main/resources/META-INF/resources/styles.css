@@ -4,8 +4,8 @@
     --pr-primary-hover: #4338CA;
     --pr-primary-soft: #EEF2FF;
     --pr-primary-border: #C7D2FE;
-    --pr-accent: #0891B2;
-    --pr-gradient-hero: linear-gradient(135deg, #4338CA, #6D28D9 58%, #0E7490);
+    --pr-accent: #0284C7;
+    --pr-gradient-hero: linear-gradient(135deg, #1E1B4B 0%, #3730A3 55%, #4F46E5 100%);
 
     --pr-status-draft-fg: #475569;
     --pr-status-draft-bg: #F1F5F9;
@@ -61,8 +61,8 @@
     --pr-primary-hover: #4338CA;
     --pr-primary-soft: rgba(99, 102, 241, 0.18);
     --pr-primary-border: #6366F1;
-    --pr-accent: #22D3EE;
-    --pr-gradient-hero: linear-gradient(135deg, #312E81, #4C1D95 55%, #0E7490);
+    --pr-accent: #38BDF8;
+    --pr-gradient-hero: linear-gradient(135deg, #0F172A 0%, #1E1B4B 55%, #3730A3 100%);
 
     --pr-status-draft-fg: #E2E8F0;
     --pr-status-draft-bg: #1E293B;
@@ -199,11 +199,15 @@ vaadin-text-area::part(input-field) {
 /* Header & Navigasi */
 .pr-navbar {
     width: 100%;
-    padding: 0.5rem 1rem;
+    min-height: 58px;
+    padding: 0.45rem 1rem;
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
+    flex-wrap: nowrap;
+    overflow: hidden;
     background-color: var(--pr-surface);
     border-bottom: 1px solid var(--pr-border);
 }
@@ -212,7 +216,9 @@ vaadin-text-area::part(input-field) {
     display: flex;
     align-items: center;
     gap: 0.625rem;
+    flex: 0 1 auto;
     min-width: 0;
+    overflow: hidden;
 }
 
 .pr-brand-title {
@@ -223,44 +229,106 @@ vaadin-text-area::part(input-field) {
 }
 
 .pr-company-pill {
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     color: var(--pr-muted);
     background-color: var(--pr-status-draft-bg);
-    padding: 0.125rem 0.5rem;
+    padding: 0.15rem 0.6rem;
     border-radius: 999px;
     border: 1px solid var(--pr-border);
+    white-space: nowrap;
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pr-navbar-actions {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.pr-user-label {
+    white-space: nowrap;
+    max-width: 170px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+@media (max-width: 1359px) {
+    .pr-company-pill {
+        display: none;
+    }
+}
+
+vaadin-app-layout::part(drawer) {
+    background-color: var(--pr-surface);
+    border-right: 1px solid var(--pr-border);
+}
+
+.pr-drawer-nav {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.pr-drawer-shell {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 100%;
+}
+
+.pr-drawer-company {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--pr-muted);
+    padding: 0.65rem 0.875rem 0.5rem;
+    border-bottom: 1px solid var(--pr-border);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
+.pr-drawer-footer {
+    padding: 0.65rem 0.5rem 0.75rem;
+    border-top: 1px solid var(--pr-border);
+}
+
 .pr-drawer-content {
-    padding: 0.75rem 0.5rem;
+    padding: 0.65rem 0.5rem;
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 0.25rem;
 }
 
 .pr-nav-group-title {
-    font-size: 0.75rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     color: var(--pr-muted);
-    padding: 0.25rem 0.75rem;
-    margin: 0;
+    padding: 0.375rem 0.75rem 0.125rem;
+    margin: 0.5rem 0 0 0;
+}
+
+.pr-nav-group-title:first-child {
+    margin-top: 0;
 }
 
 .pr-nav-link {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0.75rem;
+    gap: 0.55rem;
+    min-height: 38px;
+    padding: 0.45rem 0.75rem;
     border-radius: var(--pr-radius-sm);
     color: var(--pr-ink);
     text-decoration: none;
     font-size: 0.9375rem;
     font-weight: 500;
+    box-sizing: border-box;
 }
 
 .pr-nav-link:hover {
@@ -279,7 +347,13 @@ vaadin-text-area::part(input-field) {
     max-width: 1280px;
     width: 100%;
     margin: 0 auto;
-    padding: 1.25rem 1rem 2rem 1rem;
+    padding: 1.5rem 1.25rem 2.5rem 1.25rem;
+    box-sizing: border-box;
+}
+
+.pr-main-content > div:not(.pr-avatar):not(.pr-badge):not(.pr-period-chip),
+.pr-card > div:not(.pr-avatar):not(.pr-badge):not(.pr-period-chip) {
+    width: 100%;
     box-sizing: border-box;
 }
 
@@ -288,19 +362,21 @@ vaadin-text-area::part(input-field) {
     background-color: var(--pr-surface);
     border: 1px solid var(--pr-border);
     border-radius: var(--pr-radius-md);
-    padding: 1.25rem;
+    padding: 1.25rem 1.375rem;
     box-sizing: border-box;
     box-shadow: var(--pr-shadow-sm);
     width: 100%;
 }
 
 .pr-page-header {
+    width: 100%;
+    box-sizing: border-box;
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: flex-start;
     gap: 1rem;
-    margin-bottom: 1rem;
+    margin-bottom: 0.25rem;
 }
 
 .pr-page-actions {
@@ -327,30 +403,81 @@ vaadin-text-area::part(input-field) {
 
 .pr-grid-cards {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    gap: 0.875rem;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
     width: 100%;
+    box-sizing: border-box;
+}
+
+.pr-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.pr-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.pr-payslip-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 1rem;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+@media (max-width: 1023px) {
+    .pr-grid-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 959px) {
+    .pr-grid-2 {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 639px) {
+    .pr-grid-4,
+    .pr-payslip-list {
+        grid-template-columns: 1fr;
+    }
 }
 
 .pr-stat-card {
     background-color: var(--pr-surface);
     border: 1px solid var(--pr-border);
     border-radius: var(--pr-radius-md);
-    padding: 1rem 1.125rem;
+    padding: 1.15rem 1.25rem;
+    box-sizing: border-box;
+    box-shadow: var(--pr-shadow-sm);
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: 0.3rem;
+}
+
+.pr-stat-card:hover {
+    border-color: var(--pr-primary-border);
 }
 
 .pr-stat-label {
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     color: var(--pr-muted);
-    font-weight: 500;
+    font-weight: 600;
 }
 
 .pr-stat-value {
-    font-size: 1.375rem;
+    font-size: 1.5rem;
     font-weight: 700;
+    letter-spacing: -0.02em;
     color: var(--pr-ink);
     font-variant-numeric: tabular-nums;
 }
@@ -400,6 +527,8 @@ vaadin-text-area::part(input-field) {
 
 /* Banner */
 .pr-banner {
+    width: 100%;
+    box-sizing: border-box;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -410,6 +539,16 @@ vaadin-text-area::part(input-field) {
     font-size: 0.9375rem;
     font-weight: 500;
     margin-bottom: 1rem;
+}
+
+.pr-banner-ok {
+    background-color: var(--pr-status-paid-bg);
+    color: var(--pr-status-paid-fg);
+    border: 1px solid #BBF7D0;
+}
+
+:root[data-theme="dark"] .pr-banner-ok {
+    border-color: #166534;
 }
 
 .pr-banner-warn {
@@ -432,6 +571,8 @@ vaadin-text-area::part(input-field) {
 
 /* Stepper */
 .pr-stepper {
+    width: 100%;
+    box-sizing: border-box;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.5rem;
@@ -605,7 +746,8 @@ vaadin-text-area::part(input-field) {
 }
 
 .pr-sidebar-collapsed .pr-nav-group-title,
-.pr-sidebar-collapsed .pr-nav-label {
+.pr-sidebar-collapsed .pr-nav-label,
+.pr-sidebar-collapsed .pr-drawer-company {
     display: none;
 }
 
@@ -632,11 +774,18 @@ vaadin-text-area::part(input-field) {
     background-color: var(--pr-surface);
     border: 1px solid var(--pr-border);
     border-radius: var(--pr-radius-md);
-    padding: 1.1rem 1.2rem;
+    padding: 1.15rem 1.25rem;
+    box-sizing: border-box;
     box-shadow: var(--pr-shadow-sm);
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
+    min-width: 0;
+    transition: border-color var(--pr-motion);
+}
+
+.pr-kpi-card:hover {
+    border-color: var(--pr-primary-border);
 }
 
 .pr-kpi-top {
@@ -649,6 +798,7 @@ vaadin-text-area::part(input-field) {
 .pr-kpi-val {
     font-size: 1.5rem;
     font-weight: 700;
+    letter-spacing: -0.02em;
     line-height: 1.2;
     color: var(--pr-ink);
     font-variant-numeric: tabular-nums;
@@ -673,29 +823,105 @@ vaadin-text-area::part(input-field) {
 }
 
 .pr-wallet-card {
+    width: 100%;
+    box-sizing: border-box;
     background: var(--pr-gradient-hero);
     color: #FFFFFF;
     border-radius: var(--pr-radius-lg);
-    padding: 1.5rem;
+    padding: 1.5rem 1.75rem;
     box-shadow: var(--pr-shadow-md);
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+}
+
+.pr-wallet-meta {
+    display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+.pr-wallet-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem;
 }
 
 .pr-wallet-card h2,
 .pr-wallet-card .pr-wallet-sub {
-    color: rgba(255, 255, 255, 0.9);
+    color: rgba(255, 255, 255, 0.92);
     margin: 0;
 }
 
 .pr-wallet-amount {
-    font-size: 2rem;
+    font-size: 2.125rem;
     font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+}
+
+.pr-payslip-card {
+    background-color: var(--pr-surface);
+    border: 1px solid var(--pr-border);
+    border-radius: var(--pr-radius-md);
+    padding: 1.25rem;
+    box-sizing: border-box;
+    box-shadow: var(--pr-shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    transition: border-color var(--pr-motion);
+}
+
+.pr-payslip-card:hover {
+    border-color: var(--pr-primary-border);
+}
+
+.pr-payslip-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.pr-payslip-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+    padding: 0.65rem 0.75rem;
+    border-radius: var(--pr-radius-sm);
+    background-color: var(--pr-surface-2);
+    border: 1px solid var(--pr-border);
+}
+
+.pr-payslip-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+}
+
+.pr-payslip-metric-lbl {
+    font-size: 0.75rem;
+    color: var(--pr-muted);
+    font-weight: 500;
+}
+
+.pr-payslip-metric-val {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--pr-ink);
     font-variant-numeric: tabular-nums;
 }
 
 .pr-timeline {
+    width: 100%;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
@@ -842,6 +1068,8 @@ vaadin-text-area::part(input-field) {
 
 /* Kartu AI & Skeleton */
 .pr-ai-card {
+    width: 100%;
+    box-sizing: border-box;
     background-color: var(--pr-surface);
     border: 1px solid var(--pr-primary-border);
     border-left: 4px solid var(--pr-primary);
@@ -959,15 +1187,22 @@ vaadin-text-area::part(input-field) {
 
 /* Empty State */
 .pr-empty {
+    width: 100%;
+    box-sizing: border-box;
     text-align: center;
-    padding: 2.25rem 1.25rem;
+    padding: 3rem 1.5rem;
     border: 1px dashed var(--pr-border);
     border-radius: var(--pr-radius-md);
     background-color: var(--pr-surface);
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.625rem;
+}
+
+.pr-empty p {
+    max-width: 440px;
+    margin: 0;
 }
 
 /* Dialog header & footer */
@@ -1085,9 +1320,22 @@ vaadin-dialog-overlay::part(footer) {
 }
 
 @media (max-width: 767px) {
+    .pr-navbar {
+        padding: 0.35rem 0.5rem;
+        gap: 0.25rem;
+    }
+
+    .pr-main-content {
+        padding: 1rem 0.75rem 2rem 0.75rem;
+    }
+
     .pr-col-desktop,
     .pr-period-chip,
-    .pr-user-label {
+    .pr-user-label,
+    .pr-brand-title,
+    .pr-company-pill,
+    .pr-avatar-wrap,
+    .pr-hide-xs {
         display: none;
     }
 
@@ -1095,8 +1343,12 @@ vaadin-dialog-overlay::part(footer) {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .pr-company-pill {
-        display: none;
+    .pr-wallet-card {
+        padding: 1.25rem;
+    }
+
+    .pr-wallet-amount {
+        font-size: 1.65rem;
     }
 }
 

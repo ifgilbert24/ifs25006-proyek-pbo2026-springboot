@@ -17,6 +17,7 @@ public class AiInsightCard extends Div {
     public AiInsightCard(String title) {
         addClassName("pr-ai-card");
         addClassName("pr-no-print");
+        setWidthFull();
         setVisible(false);
 
         Span badge = new Span("Dibantu AI");

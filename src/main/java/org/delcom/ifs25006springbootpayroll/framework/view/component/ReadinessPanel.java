@@ -19,6 +19,7 @@ public class ReadinessPanel extends Div {
     public ReadinessPanel(List<ReadinessIssue> issues) {
         setId("readiness-panel");
         addClassName("pr-card");
+        setWidthFull();
 
         long errorCount = issues.stream().filter(i -> i.severity() == Severity.ERROR).count();
         long warnCount = issues.stream().filter(i -> i.severity() == Severity.WARNING).count();

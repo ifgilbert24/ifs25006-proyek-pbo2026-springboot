@@ -145,6 +145,7 @@ public class AttendanceView extends VerticalLayout implements BeforeEnterObserve
 
         add(new PageHeader("Absensi Bulanan", "Catat hari hadir, sakit, izin, alpha, dan jam lembur.", saveBtn));
 
+        lockedBanner.setWidthFull();
         lockedBanner.addClassName("pr-banner");
         lockedBanner.addClassName("pr-banner-warn");
         lockedBanner.setText("Periode ini sudah dikunci. Koreksi dicatat sebagai penyesuaian di periode berikutnya.");

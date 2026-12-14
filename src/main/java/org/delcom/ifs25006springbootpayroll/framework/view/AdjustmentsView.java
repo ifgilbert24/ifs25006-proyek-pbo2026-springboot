@@ -117,6 +117,7 @@ public class AdjustmentsView extends VerticalLayout implements BeforeEnterObserv
 
         add(new PageHeader("Penyesuaian Bulanan", "Tambah bonus, THR, reimburse, atau potongan karyawan.", aiImportBtn, addBtn));
 
+        lockedBanner.setWidthFull();
         lockedBanner.addClassName("pr-banner");
         lockedBanner.addClassName("pr-banner-warn");
         lockedBanner.setText("Periode ini sudah dikunci. Koreksi dicatat sebagai penyesuaian di periode berikutnya.");

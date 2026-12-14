@@ -118,6 +118,7 @@ public class AuditLogView extends VerticalLayout implements BeforeEnterObserver 
         grid.setPageSize(25);
 
         timelineWrap.addClassName("pr-timeline");
+        timelineWrap.setWidthFull();
         timelineWrap.setVisible(false);
 
         add(new PageCard(filters, aiCard, grid, timelineWrap));

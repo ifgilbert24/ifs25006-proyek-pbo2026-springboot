@@ -16,6 +16,7 @@ public class PageHeader extends Div {
 
     public PageHeader(String title, String subtitle, Component... actionComponents) {
         addClassName("pr-page-header");
+        setWidthFull();
 
         Div left = new Div();
         H1 h1 = new H1(title);

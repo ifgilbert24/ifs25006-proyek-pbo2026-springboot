@@ -62,6 +62,7 @@ public class ProfileView extends VerticalLayout implements BeforeEnterObserver {
 
         add(new PageHeader("Profil Saya", "Kelola nama tampilan, foto profil, dan keamanan kata sandi."));
 
+        forcedBanner.setWidthFull();
         forcedBanner.addClassName("pr-banner");
         forcedBanner.addClassName("pr-banner-warn");
         forcedBanner.setText("Anda login menggunakan kata sandi sementara. Ganti kata sandi Anda sebelum membuka menu lain.");

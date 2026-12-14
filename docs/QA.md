@@ -45,11 +45,11 @@ Laporan lengkap tersimpan di `qa/reports/qa-summary.json` (folder gitignored).
 | :--- | :--- | :--- | :--- | :--- |
 | `/login` | 80 | 100 | 100 | 100 |
 | `/` | 80 | 100 | 100 | 100 |
-| `/employees` | 78 | 100 | 100 | 100 |
+| `/employees` | 79 | 100 | 100 | 100 |
 | `/payroll` | 80 | 100 | 100 | 100 |
-| `/my-payslips` | 78 | 100 | 100 | 100 |
+| `/my-payslips` | 80 | 100 | 100 | 100 |
 
-Catatan: pada profil Desktop seluruh rute mencapai Performance 99, Accessibility 100, Best Practices 100, dan SEO 100 (`CLS = 0`). Pada simulasi Mobile Slow 4G, Accessibility/Best Practices/SEO mencapai 100/100/100 dan `CLS = 0`, sedangkan Performance berada di rentang 78-81 (sesuai baseline 77-80 pada `docs/DECISIONS.md` bagian 9 akibat ukuran bundle awal Vaadin 25 Flow CSR).
+Catatan: pada profil Desktop seluruh rute mencapai Performance 99, Accessibility 100, Best Practices 100, dan SEO 100 (`CLS = 0`). Pada simulasi Mobile Slow 4G, Accessibility/Best Practices/SEO mencapai 100/100/100 dan `CLS = 0`, sedangkan Performance berada di rentang 79-80 (sesuai baseline 77-80 pada `docs/DECISIONS.md` bagian 9 akibat ukuran bundle awal Vaadin 25 Flow CSR).
 
 ## 4. Uji E2E Playwright, Responsivitas, dan Header Keamanan
 

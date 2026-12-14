@@ -77,6 +77,9 @@ public class AiStatusView extends VerticalLayout implements BeforeEnterObserver 
             }
         });
 
+        statsWrap.setWidthFull();
+        healthBanner.setWidthFull();
+        togglesWrap.setWidthFull();
         togglesWrap.getStyle().set("display", "flex").set("flex-wrap", "wrap").set("gap", "1rem");
 
         feedbackGrid.addColumn(f -> presenter.dateTime(f.createdAt())).setHeader("Waktu").setAutoWidth(true);
@@ -114,7 +117,7 @@ public class AiStatusView extends VerticalLayout implements BeforeEnterObserver 
                 new KpiCard("Batas Laju", snap.maxPerHour() + "/jam", "Per pengguna", null, true, List.of()),
                 new KpiCard("Rating Membantu", rating, totalFb + " total umpan balik", null, true, List.of())
         );
-        cards.addClassName("pr-grid-cards");
+        cards.addClassName("pr-grid-4");
         statsWrap.add(cards);
 
         healthBanner.removeAll();

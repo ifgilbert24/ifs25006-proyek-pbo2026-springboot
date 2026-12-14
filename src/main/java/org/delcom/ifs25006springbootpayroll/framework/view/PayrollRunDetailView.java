@@ -150,6 +150,14 @@ public class PayrollRunDetailView extends VerticalLayout implements BeforeEnterO
         setSpacing(true);
         setWidthFull();
 
+        headerWrap.setWidthFull();
+        stepperWrap.setWidthFull();
+        staleBanner.setWidthFull();
+        progressCard.setWidthFull();
+        readinessWrap.setWidthFull();
+        statsWrap.setWidthFull();
+        summaryPanel.setWidthFull();
+
         staleBanner.addClassName("pr-banner");
         staleBanner.addClassName("pr-banner-warn");
         staleBanner.setText("Data periode ini berubah sejak dihitung. Hitung ulang sebelum menyetujui.");

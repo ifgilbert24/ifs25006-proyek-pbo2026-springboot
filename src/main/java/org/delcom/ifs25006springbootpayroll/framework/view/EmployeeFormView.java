@@ -138,6 +138,7 @@ public class EmployeeFormView extends VerticalLayout implements BeforeEnterObser
         saveBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
         saveBtn.addClickListener(e -> saveEmployee());
 
+        headerWrap.setWidthFull();
         add(headerWrap);
 
         configureFields();
@@ -148,6 +149,7 @@ public class EmployeeFormView extends VerticalLayout implements BeforeEnterObser
         Tab t4 = new Tab("Pajak & BPJS");
         Tab t5 = new Tab("Akun");
         Tabs tabs = new Tabs(t1, t2, t3, t4, t5);
+        tabs.setWidthFull();
 
         Div pane1 = buildPersonalPane();
         Div pane2 = buildEmploymentPane();
@@ -156,6 +158,7 @@ public class EmployeeFormView extends VerticalLayout implements BeforeEnterObser
         Div pane5 = buildAccountPane();
 
         List<Div> panes = List.of(pane1, pane2, pane3, pane4, pane5);
+        panes.forEach(Div::setWidthFull);
         showPane(panes, 0);
         tabs.addSelectedChangeListener(e -> showPane(panes, tabs.getSelectedIndex()));
 

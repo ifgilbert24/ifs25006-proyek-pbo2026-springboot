@@ -20,6 +20,7 @@ public class EmptyState extends Div {
 
     public EmptyState(String title, String description, Component ctaButton) {
         addClassName("pr-empty");
+        setWidthFull();
         Html icon = new Html(SVG_MARK);
         H2 heading = new H2(title);
         Paragraph p = new Paragraph(description);

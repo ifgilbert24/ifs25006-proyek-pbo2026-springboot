@@ -130,7 +130,8 @@ public class DashboardView extends VerticalLayout implements BeforeEnterObserver
                         latestRun == null ? "Buat run di menu Run Payroll" : presenter.periodLabel(latestRun.getPeriodYear(), latestRun.getPeriodMonth()),
                         null, true, List.of())
         );
-        stats.addClassName("pr-grid-cards");
+        stats.addClassName("pr-grid-4");
+        stats.setWidthFull();
         add(stats);
 
         Button attBtn = new Button("Lengkapi Absensi", e -> getUI().ifPresent(ui -> ui.navigate("attendance")));
@@ -147,19 +148,24 @@ public class DashboardView extends VerticalLayout implements BeforeEnterObserver
                         : "Terdapat " + errors + " blokir dan " + warns + " peringatan sebelum run siap dihitung."),
                 taskBtns
         );
-        add(readinessCard);
 
         if (latestRun != null) {
             Button detailBtn = new Button("Buka Detail Run",
                     e -> getUI().ifPresent(ui -> ui.navigate("payroll/" + latestRun.getId())));
             detailBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-            add(new PageCard(
+            PageCard progressCard = new PageCard(
                     new H2("Progres Run " + presenter.periodLabel(latestRun.getPeriodYear(), latestRun.getPeriodMonth())),
                     new RunStepper(latestRun.getStatus()),
                     detailBtn
-            ));
+            );
+            Div topGrid = new Div(readinessCard, progressCard);
+            topGrid.addClassName("pr-grid-2");
+            topGrid.setWidthFull();
+            add(topGrid);
             add(new PageCard(buildNetTrendChart("Tren Total Neto & Biaya Payroll", runs)));
             add(buildRunTimelineCard(runs));
+        } else {
+            add(readinessCard);
         }
 
         List<Employee> expiring = employeeUseCase.findExpiringContracts(hr, 30);
@@ -199,7 +205,8 @@ public class DashboardView extends VerticalLayout implements BeforeEnterObserver
                         latest == null ? "-" : "PPh 21: " + presenter.compactRupiah(latest.getTotalPph21()),
                         costDelta.text(), costDelta.positive(), costSpark)
         );
-        stats.addClassName("pr-grid-cards");
+        stats.addClassName("pr-grid-4");
+        stats.setWidthFull();
         add(stats);
 
         List<PayrollRun> pendingRuns = runs.stream().filter(r -> r.getStatus() == RunStatus.CALCULATED).toList();
@@ -258,15 +265,23 @@ public class DashboardView extends VerticalLayout implements BeforeEnterObserver
             PayslipUseCase.PayslipEntry latest = slips.getFirst();
             Div wallet = new Div();
             wallet.addClassName("pr-wallet-card");
+            wallet.setWidthFull();
+            Div meta = new Div();
+            meta.addClassName("pr-wallet-meta");
             H2 periodTitle = new H2("Gaji Bersih · " + presenter.periodLabel(latest.run().getPeriodYear(), latest.run().getPeriodMonth()));
             Span amount = new Span(presenter.rupiah(latest.item().getNetPay()));
             amount.addClassName("pr-wallet-amount");
             Paragraph sub = new Paragraph("Dibayar pada " + presenter.dateTime(latest.run().getPaidAt())
                     + " · PPh 21: " + presenter.rupiah(latest.item().getPph21()));
             sub.addClassName("pr-wallet-sub");
+            meta.add(periodTitle, amount, sub);
+
+            Div walletActions = new Div();
+            walletActions.addClassName("pr-wallet-actions");
             Button openBtn = new Button("Buka Slip Saya", e -> getUI().ifPresent(ui -> ui.navigate("my-payslips")));
-            openBtn.getStyle().set("background-color", "#FFFFFF").set("color", "#312E81").set("width", "fit-content");
-            wallet.add(periodTitle, amount, sub, openBtn);
+            openBtn.getStyle().set("background-color", "#FFFFFF").set("color", "#1E1B4B").set("font-weight", "600");
+            walletActions.add(openBtn);
+            wallet.add(meta, walletActions);
             add(wallet);
         }
 
@@ -279,7 +294,8 @@ public class DashboardView extends VerticalLayout implements BeforeEnterObserver
                 new KpiCard("Iuran BPJS Karyawan", presenter.rupiah(ytd.totalBpjsEmp()), "Kesehatan, JHT, JP", null, true, List.of()),
                 new KpiCard("Total Diterima (Neto)", presenter.rupiah(ytd.totalNet()), "Tahun berjalan", null, true, slipSpark)
         );
-        stats.addClassName("pr-grid-cards");
+        stats.addClassName("pr-grid-4");
+        stats.setWidthFull();
         add(stats);
 
         if (slips.isEmpty()) {
@@ -320,6 +336,7 @@ public class DashboardView extends VerticalLayout implements BeforeEnterObserver
                 new KpiCard("Kepatuhan", "Audit Log", "Pantau aktivitas sistem append-only", null, true, List.of())
         );
         cards.addClassName("pr-grid-cards");
+        cards.setWidthFull();
         add(cards, new PageCard(new H2("Pintasan Administrasi"), usersBtn, rulesBtn, auditBtn));
     }
 

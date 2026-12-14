@@ -139,7 +139,7 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
         periodChip.addClassName("pr-period-chip");
         periodChip.setVisible(false);
 
-        Button searchBtn = new Button("Cari", VaadinIcon.SEARCH.create(), e -> {
+        Button searchBtn = new Button(compactNavButtonContent(VaadinIcon.SEARCH, "Cari"), e -> {
             if (activeUser != null) {
                 commandPalette.openFor(activeUser);
             }
@@ -156,21 +156,26 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
         copilotBtn.getElement().setAttribute("title", "Buka atau tutup panel Asisten AI");
         copilotBtn.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_PRIMARY);
 
+        avatarSlot.addClassName("pr-avatar-wrap");
+
         userBadge.addClassName("pr-small");
         userBadge.addClassName("pr-user-label");
 
-        Button logoutBtn = new Button("Keluar", VaadinIcon.SIGN_OUT.create(), e -> {
+        Button logoutBtn = new Button(compactNavButtonContent(VaadinIcon.SIGN_OUT, "Keluar"), e -> {
             AuthSession.logout(appSettings);
             getUI().ifPresent(ui -> ui.navigate("login"));
         });
         logoutBtn.setId("nav-logout");
+        logoutBtn.setAriaLabel("Keluar");
+        logoutBtn.getElement().setAttribute("title", "Keluar dari sesi");
         logoutBtn.addThemeVariants(ButtonVariant.LUMO_SMALL, ButtonVariant.LUMO_TERTIARY);
 
         ThemeToggle themeToggle = new ThemeToggle();
 
         HorizontalLayout userActions = new HorizontalLayout(periodChip, searchBtn, copilotBtn, avatarSlot, userBadge, themeToggle, logoutBtn);
+        userActions.addClassName("pr-navbar-actions");
         userActions.setAlignItems(FlexComponent.Alignment.CENTER);
-        userActions.setSpacing(true);
+        userActions.setSpacing(false);
 
         HorizontalLayout navbar = new HorizontalLayout(leftBrand, userActions);
         navbar.addClassName("pr-navbar");
@@ -192,11 +197,19 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
                         + "try { localStorage.setItem('pr-sidebar', on ? 'collapsed' : 'expanded'); } catch (err) {}"
         ));
 
+        Span drawerCompany = new Span(appSettings.companyName());
+        drawerCompany.addClassName("pr-drawer-company");
+
         drawerContainer.addClassName("pr-drawer-content");
-        Div drawerShell = new Div(drawerContainer, collapseBtn);
-        drawerShell.getStyle().set("display", "flex").set("flex-direction", "column").set("justify-content", "space-between").set("min-height", "100%").set("padding-bottom", "0.75rem");
+        Div drawerTop = new Div(drawerCompany, drawerContainer);
+        Div drawerFooter = new Div(collapseBtn);
+        drawerFooter.addClassName("pr-drawer-footer");
+
+        Div drawerShell = new Div(drawerTop, drawerFooter);
+        drawerShell.addClassName("pr-drawer-shell");
 
         Nav drawerNav = new Nav();
+        drawerNav.addClassName("pr-drawer-nav");
         drawerNav.setAriaLabel("Navigasi utama");
         drawerNav.add(drawerShell);
         addToDrawer(drawerNav);
@@ -372,6 +385,17 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
         link.setRoute(routeClassFor(route));
         link.getElement().setAttribute("title", label);
         return link;
+    }
+
+    private static Component compactNavButtonContent(VaadinIcon vaadinIcon, String label) {
+        Icon icon = vaadinIcon.create();
+        icon.setSize("16px");
+        icon.getElement().setAttribute("aria-hidden", "true");
+        Span text = new Span(label);
+        text.addClassName("pr-hide-xs");
+        Span wrap = new Span(icon, text);
+        wrap.getStyle().set("display", "inline-flex").set("align-items", "center").set("gap", "0.35rem");
+        return wrap;
     }
 
     private static VaadinIcon iconFor(String route) {

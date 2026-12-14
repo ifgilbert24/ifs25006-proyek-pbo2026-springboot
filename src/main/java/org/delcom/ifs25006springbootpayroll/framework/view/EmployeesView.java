@@ -108,6 +108,8 @@ public class EmployeesView extends VerticalLayout implements BeforeEnterObserver
         Button chipInactive = chipButton("Nonaktif", EmployeeStatus.INACTIVE);
         Div chips = new Div(chipAll, chipActive, chipInactive);
         chips.addClassName("pr-filter-chips");
+        chips.setWidthFull();
+        mobileCards.setWidthFull();
 
         grid.addClassName("pr-desktop-only-grid");
         grid.addColumn(Employee::getEmployeeNo).setHeader("Nomor").setAutoWidth(true);
