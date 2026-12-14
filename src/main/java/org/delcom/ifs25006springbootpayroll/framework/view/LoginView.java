@@ -13,6 +13,7 @@ import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
+import com.vaadin.flow.router.RouterLink;
 import org.delcom.ifs25006springbootpayroll.adapter.security.TokenSigner;
 import org.delcom.ifs25006springbootpayroll.config.AppConfig;
 import org.delcom.ifs25006springbootpayroll.domain.entity.User;
@@ -84,7 +85,10 @@ public class LoginView extends Div implements BeforeEnterObserver {
         submitBtn.addClickShortcut(Key.ENTER);
         submitBtn.addClickListener(e -> handleLogin());
 
-        VerticalLayout form = new VerticalLayout(title, company, errorBanner, usernameField, passwordField, submitBtn);
+        RouterLink registerLink = new RouterLink("Daftar akun baru", RegisterView.class);
+        registerLink.setId("login-register-link");
+
+        VerticalLayout form = new VerticalLayout(title, company, errorBanner, usernameField, passwordField, submitBtn, registerLink);
         form.setPadding(false);
         form.setSpacing(true);
         form.setWidthFull();

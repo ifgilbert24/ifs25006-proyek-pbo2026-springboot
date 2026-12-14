@@ -5,6 +5,7 @@ import org.delcom.ifs25006springbootpayroll.domain.entity.AuditAction;
 import org.delcom.ifs25006springbootpayroll.domain.entity.AuditLog;
 import org.delcom.ifs25006springbootpayroll.domain.entity.Role;
 import org.delcom.ifs25006springbootpayroll.domain.entity.User;
+import org.delcom.ifs25006springbootpayroll.domain.exception.ConflictException;
 import org.delcom.ifs25006springbootpayroll.domain.exception.EntityNotFoundException;
 import org.delcom.ifs25006springbootpayroll.domain.exception.ValidationException;
 import org.delcom.ifs25006springbootpayroll.domain.repository.IAuditRepository;
@@ -94,5 +95,38 @@ public class AuthUseCase {
                 LocalDateTime.now(clock)
         );
         return userRepository.save(root);
+    }
+
+    /** Mendaftarkan akun mandiri dengan peran terendah EMPLOYEE. */
+    public User registerEmployee(String username, String fullName, String password) {
+        String normalizedUsername = User.normalizeUsername(username);
+        if (userRepository.findByUsername(normalizedUsername).isPresent()) {
+            throw new ConflictException("Username sudah digunakan.");
+        }
+        PasswordHasher.validateNewPassword(password);
+        LocalDateTime now = LocalDateTime.now(clock);
+        User saved = userRepository.save(new User(
+                0,
+                normalizedUsername,
+                PasswordHasher.hash(password),
+                fullName,
+                Role.EMPLOYEE,
+                null,
+                true,
+                false,
+                0,
+                null,
+                now
+        ));
+        UseCaseGuard.audit(
+                auditRepository,
+                clock,
+                saved,
+                AuditAction.USER_CREATED,
+                "User",
+                String.valueOf(saved.getId()),
+                "Registrasi mandiri akun karyawan"
+        );
+        return saved;
     }
 }

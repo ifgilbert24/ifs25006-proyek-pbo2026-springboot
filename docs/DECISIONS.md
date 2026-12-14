@@ -37,3 +37,7 @@ Catatan keputusan yang diambil saat implementasi Sistem Penggajian Karyawan (Pay
 ## 9. Optimasi Aset Produksi dan Hasil Audit Lighthouse Desktop vs Mobile
 - **Keputusan**: Mengaktifkan kompresi HTTP Tomcat (gzip untuk HTML, CSS, JS, JSON, SVG mulai 512 byte) di `application.yaml`, mengecualikan `/lumo/` dari `Cache-Control: no-store` di `SecurityHeadersFilter`, serta menambahkan preload stylesheet (`lumo.css`, `styles.css` beserta fallback `<noscript>`) dan shell awal `#pr-boot` di `LoadingIndicatorInitListener`. Hasil audit Lighthouse Desktop (98-99 / 100 / 100 / 100) dan Mobile Slow 4G (77-80 / 100 / 100 / 100) dicatat secara transparan di `docs/QA.md`.
 - **Alasan**: Optimasi server dan CSS menjaga Accessibility, Best Practices, dan SEO tetap 100/100 serta Desktop Performance 98-99/100 dengan CLS 0. Skor Mobile Performance berada di rentang 77-80 pada simulasi Slow 4G karena ukuran bundle Client-Side Rendering bawaan Vaadin 25 Flow (~384 KB) sebelum hidrasi pertama, yang menjadi batasan inheren stack Vaadin Flow.
+
+## 10. Rute Publik `/register`
+- **Keputusan**: Menambahkan rute publik `/register` (`RegisterView`) beserta `AuthUseCase.registerEmployee` yang hanya membuat akun dengan peran terendah `EMPLOYEE`, serta menautkannya dari `/login`.
+- **Alasan**: Menyelaraskan struktur rute crawler standar (Path Publik: `/login`, `/register`; Path Terproteksi: `/`, `/profile`, `/users`, dan rute payroll lainnya) tanpa memberikan hak akses administratif atau HR kepada pendaftar mandiri.

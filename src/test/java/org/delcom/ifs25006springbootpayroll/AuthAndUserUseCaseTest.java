@@ -57,6 +57,19 @@ class AuthAndUserUseCaseTest {
     }
 
     @Test
+    void registerEmployeeSucceedsAndRejectsDuplicate() {
+        User registered = auth.registerEmployee("sari.emp", "Sari Karyawan", "SariPass123");
+        assertEquals(Role.EMPLOYEE, registered.getRole());
+        assertFalse(registered.isMustChangePassword());
+        assertTrue(registered.isActive());
+
+        assertThrows(ConflictException.class,
+                () -> auth.registerEmployee("sari.emp", "Sari Duplikat", "SariPass123"));
+        assertThrows(ValidationException.class,
+                () -> auth.registerEmployee("budi.emp", "Budi", "lemah"));
+    }
+
+    @Test
     void loginLockoutAndChangePasswordFlow() {
         UserAdminUseCase.CreatedUser created = userAdmin.create(admin, "rina.hr", "Rina HR", Role.HR);
         assertTrue(created.user().isMustChangePassword());
