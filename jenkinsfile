@@ -137,6 +137,19 @@ pipeline {
                         --skip-dirs .mvn \
                         --skip-dirs node_modules \
                         --skip-dirs .trivy-cache \
+                        --format table \
+                        --exit-code 0 \
+                        . || true
+
+                    trivy fs \
+                        --cache-dir .trivy-cache \
+                        --scanners vuln \
+                        --severity HIGH,CRITICAL \
+                        --offline-scan \
+                        --skip-dirs target \
+                        --skip-dirs .mvn \
+                        --skip-dirs node_modules \
+                        --skip-dirs .trivy-cache \
                         --format sarif \
                         --output trivy-results.sarif \
                         --exit-code 1 \
