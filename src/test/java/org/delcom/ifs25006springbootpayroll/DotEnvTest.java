@@ -74,11 +74,21 @@ class DotEnvTest {
     }
 
     @Test
-    void ignoresNullMissingAndDirectoryPaths(@TempDir Path tempDir) {
+    void ignoresNullMissingAndDirectoryPaths(@TempDir Path tempDir) throws IOException {
         assertDoesNotThrow(() -> DotEnv.load(null));
         assertDoesNotThrow(() -> DotEnv.load(tempDir.resolve("missing.env")));
         assertDoesNotThrow(() -> DotEnv.load(tempDir));
         assertDoesNotThrow(() -> DotEnv.load());
+        assertDoesNotThrow(() -> DotEnv.loadFirstExisting(null, tempDir.resolve("missing.env"), tempDir));
+
+        Path fallbackEnv = tempDir.resolve("fallback.env");
+        Files.writeString(fallbackEnv, "DOTENV_FALLBACK=ok\n");
+        try {
+            DotEnv.loadFirstExisting(tempDir.resolve("missing.env"), fallbackEnv);
+            assertEquals("ok", System.getProperty("DOTENV_FALLBACK"));
+        } finally {
+            System.clearProperty("DOTENV_FALLBACK");
+        }
     }
 
     @Test

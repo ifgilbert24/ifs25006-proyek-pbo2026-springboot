@@ -17,7 +17,16 @@ public final class DotEnv {
     }
 
     public static void load() {
-        load(Path.of(".env"));
+        loadFirstExisting(Path.of(".env"), Path.of("..", ".env"));
+    }
+
+    static void loadFirstExisting(Path... candidates) {
+        for (Path candidate : candidates) {
+            if (candidate != null && Files.isRegularFile(candidate)) {
+                load(candidate);
+                return;
+            }
+        }
     }
 
     public static void load(Path path) {
