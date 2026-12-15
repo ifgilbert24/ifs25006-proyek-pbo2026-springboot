@@ -19,6 +19,8 @@ import java.util.List;
  */
 public final class RuleSeed {
 
+    private static final String NOTE_PMK_101 = "PMK 101/PMK.010/2016";
+
     private RuleSeed() {
     }
 
@@ -31,14 +33,14 @@ public final class RuleSeed {
         LocalDate pmk168Date = LocalDate.of(2024, 1, 1);
 
         return List.of(
-                new RuleEntry("PTKP_TK0", "54000000", ptkpDate, "PMK 101/PMK.010/2016"),
-                new RuleEntry("PTKP_TK1", "58500000", ptkpDate, "PMK 101/PMK.010/2016"),
-                new RuleEntry("PTKP_TK2", "63000000", ptkpDate, "PMK 101/PMK.010/2016"),
-                new RuleEntry("PTKP_TK3", "67500000", ptkpDate, "PMK 101/PMK.010/2016"),
-                new RuleEntry("PTKP_K0", "58500000", ptkpDate, "PMK 101/PMK.010/2016"),
-                new RuleEntry("PTKP_K1", "63000000", ptkpDate, "PMK 101/PMK.010/2016"),
-                new RuleEntry("PTKP_K2", "67500000", ptkpDate, "PMK 101/PMK.010/2016"),
-                new RuleEntry("PTKP_K3", "72000000", ptkpDate, "PMK 101/PMK.010/2016"),
+                new RuleEntry("PTKP_TK0", "54000000", ptkpDate, NOTE_PMK_101),
+                new RuleEntry("PTKP_TK1", "58500000", ptkpDate, NOTE_PMK_101),
+                new RuleEntry("PTKP_TK2", "63000000", ptkpDate, NOTE_PMK_101),
+                new RuleEntry("PTKP_TK3", "67500000", ptkpDate, NOTE_PMK_101),
+                new RuleEntry("PTKP_K0", "58500000", ptkpDate, NOTE_PMK_101),
+                new RuleEntry("PTKP_K1", "63000000", ptkpDate, NOTE_PMK_101),
+                new RuleEntry("PTKP_K2", "67500000", ptkpDate, NOTE_PMK_101),
+                new RuleEntry("PTKP_K3", "72000000", ptkpDate, NOTE_PMK_101),
 
                 new RuleEntry("PROG_RATE_1", "0.05", hppDate, "UU HPP Pasal 17 (s.d. 60 jt)"),
                 new RuleEntry("PROG_RATE_2", "0.15", hppDate, "UU HPP Pasal 17 (>60 jt s.d. 250 jt)"),
@@ -84,7 +86,7 @@ public final class RuleSeed {
         try (Connection conn = dataSource.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                if (countRows(conn, "payroll_rules") == 0) {
+                if (countPayrollRules(conn) == 0) {
                     try (PreparedStatement ps = conn.prepareStatement(
                             "INSERT INTO payroll_rules (code, value, effective_from, source_note) VALUES (?, ?, ?, ?)"
                     )) {
@@ -98,7 +100,7 @@ public final class RuleSeed {
                         ps.executeBatch();
                     }
                 }
-                if (countRows(conn, "tax_ter_rates") == 0) {
+                if (countTerRates(conn) == 0) {
                     try (PreparedStatement ps = conn.prepareStatement(
                             "INSERT INTO tax_ter_rates (category, lower_bound, upper_bound, rate, effective_from) VALUES (?, ?, ?, ?, ?)"
                     )) {
@@ -127,9 +129,17 @@ public final class RuleSeed {
         }
     }
 
-    private static int countRows(Connection conn, String table) throws SQLException {
+    private static int countPayrollRules(Connection conn) throws SQLException {
         try (Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM " + table)) {
+             ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM payroll_rules")) {
+            rs.next();
+            return rs.getInt(1);
+        }
+    }
+
+    private static int countTerRates(Connection conn) throws SQLException {
+        try (Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM tax_ter_rates")) {
             rs.next();
             return rs.getInt(1);
         }

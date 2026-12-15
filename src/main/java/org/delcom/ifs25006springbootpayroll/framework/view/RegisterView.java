@@ -157,10 +157,10 @@ public class RegisterView extends Div implements BeforeEnterObserver {
         if (pwd.length() >= 8) {
             score++;
         }
-        if (pwd.matches(".*[A-Za-z].*") && pwd.matches(".*[0-9].*")) {
+        if (pwd.chars().anyMatch(Character::isLetter) && pwd.chars().anyMatch(Character::isDigit)) {
             score++;
         }
-        if (pwd.length() >= 12 || pwd.matches(".*[^A-Za-z0-9].*")) {
+        if (pwd.length() >= 12 || pwd.chars().anyMatch(c -> !Character.isLetterOrDigit(c))) {
             score++;
         }
         switch (score) {

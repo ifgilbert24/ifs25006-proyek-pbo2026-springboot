@@ -5,7 +5,6 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.function.UnaryOperator;
 
 /**
@@ -30,32 +29,40 @@ public final class DotEnv {
             return;
         }
         try {
-            List<String> lines = Files.readAllLines(path, StandardCharsets.UTF_8);
-            for (String rawLine : lines) {
-                String line = rawLine.trim();
-                if (line.startsWith("\uFEFF")) {
-                    line = line.substring(1).trim();
-                }
-                if (line.startsWith("export ")) {
-                    line = line.substring(7).trim();
-                }
-                if (line.isEmpty() || line.startsWith("#")) {
-                    continue;
-                }
-                int eqIndex = line.indexOf('=');
-                if (eqIndex <= 0) {
-                    continue;
-                }
-                String key = line.substring(0, eqIndex).trim();
-                String value = stripQuotes(line.substring(eqIndex + 1).trim());
-                String envVal = envLookup.apply(key);
-                if ((envVal == null || envVal.isBlank()) && System.getProperty(key) == null) {
-                    System.setProperty(key, value);
-                }
+            for (String rawLine : Files.readAllLines(path, StandardCharsets.UTF_8)) {
+                processLine(rawLine, envLookup);
             }
         } catch (IOException ex) {
             throw new UncheckedIOException("Gagal membaca berkas .env: " + path, ex);
         }
+    }
+
+    private static void processLine(String rawLine, UnaryOperator<String> envLookup) {
+        String line = cleanLine(rawLine);
+        if (line.isEmpty() || line.startsWith("#")) {
+            return;
+        }
+        int eqIndex = line.indexOf('=');
+        if (eqIndex <= 0) {
+            return;
+        }
+        String key = line.substring(0, eqIndex).trim();
+        String value = stripQuotes(line.substring(eqIndex + 1).trim());
+        String envVal = envLookup.apply(key);
+        if ((envVal == null || envVal.isBlank()) && System.getProperty(key) == null) {
+            System.setProperty(key, value);
+        }
+    }
+
+    private static String cleanLine(String rawLine) {
+        String line = rawLine.trim();
+        if (line.startsWith("\uFEFF")) {
+            line = line.substring(1).trim();
+        }
+        if (line.startsWith("export ")) {
+            line = line.substring(7).trim();
+        }
+        return line;
     }
 
     private static String stripQuotes(String value) {

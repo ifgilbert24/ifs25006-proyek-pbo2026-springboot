@@ -14,6 +14,7 @@ import java.util.List;
 public class CsvExporter {
 
     private static final String UTF8_BOM = "\uFEFF";
+    private static final String COL_EMPLOYEE_NO = "No Karyawan";
     private final String delimiter;
     private final PayrollPresenter presenter;
 
@@ -25,7 +26,7 @@ public class CsvExporter {
     public byte[] exportBankTransfer(List<BankTransferRow> rows) {
         StringBuilder sb = new StringBuilder(UTF8_BOM);
         appendRow(sb, List.of(
-                textCell("No Karyawan"),
+                textCell(COL_EMPLOYEE_NO),
                 textCell("Nama Pemilik Rekening"),
                 textCell("Bank"),
                 textCell("Nomor Rekening"),
@@ -48,7 +49,7 @@ public class CsvExporter {
     public byte[] exportBpjsRecap(List<BpjsRecapRow> rows) {
         StringBuilder sb = new StringBuilder(UTF8_BOM);
         appendRow(sb, List.of(
-                textCell("No Karyawan"),
+                textCell(COL_EMPLOYEE_NO),
                 textCell("Nama Karyawan"),
                 textCell("Kes Karyawan"),
                 textCell("Kes Perusahaan"),
@@ -79,7 +80,7 @@ public class CsvExporter {
     public byte[] exportPphRecap(List<PphRecapRow> rows) {
         StringBuilder sb = new StringBuilder(UTF8_BOM);
         appendRow(sb, List.of(
-                textCell("No Karyawan"),
+                textCell(COL_EMPLOYEE_NO),
                 textCell("Nama Karyawan"),
                 textCell("PTKP"),
                 textCell("NPWP"),

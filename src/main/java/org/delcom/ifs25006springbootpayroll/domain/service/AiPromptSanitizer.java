@@ -13,10 +13,10 @@ public final class AiPromptSanitizer {
 
     private static final Pattern NIK_OR_NPWP = Pattern.compile("\\b\\d{15,16}\\b");
     private static final Pattern BANK_ACCOUNT_HINT = Pattern.compile(
-            "(?i)(rekening|no\\.?\\s*rek|rek\\.?)\\s*:?\\s*\\d[\\d\\s-]{6,22}\\d"
+            "(?i)(rekening|no\\.?\\s?rek|rek\\.?)\\s?:?\\s?\\d[\\d\\s-]{6,22}\\d"
     );
     private static final Pattern EMAIL_PATTERN = Pattern.compile(
-            "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"
+            "[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\\.[A-Za-z0-9-]{1,63}){1,8}"
     );
     private static final Pattern PHONE_PATTERN = Pattern.compile(
             "(?<!\\d)(?:\\+62|62|0)8\\d{7,12}(?!\\d)"

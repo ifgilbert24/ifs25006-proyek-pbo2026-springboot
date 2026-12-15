@@ -15,7 +15,9 @@ public final class AiNumberVerifier {
     public record VerificationResult(boolean verified, List<String> unverifiedNumbers) {
     }
 
-    private static final Pattern NUMBER_TOKEN = Pattern.compile("\\b\\d{1,3}(?:[.,]\\d{3})+(?:,\\d+)?\\b|\\b\\d{4,}\\b");
+    private static final Pattern NUMBER_TOKEN = Pattern.compile(
+            "\\b\\d{1,3}(?:[.,]\\d{3}){1,6}(?:,\\d{1,4})?\\b|\\b\\d{4,18}\\b"
+    );
 
     private AiNumberVerifier() {
     }

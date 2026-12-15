@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -29,6 +30,20 @@ import java.util.stream.Stream;
  * Adapter HTTP untuk endpoint OpenAI-compatible dengan SSE streaming, retry 1x, dan circuit breaker.
  */
 public class OpenAiCompatibleGateway implements IAiGateway {
+
+    /**
+     * Pengaturan runtime gateway AI agar parameter konstruktor tetap ringkas.
+     */
+    public record GatewayOptions(
+            int timeoutSeconds,
+            boolean enabled,
+            boolean streamEnabled,
+            int defaultMaxTokens,
+            long retryDelayMs
+    ) {
+    }
+
+    private static final String KEY_CONTENT = "content";
 
     private final String endpoint;
     private final String apiKey;
@@ -54,9 +69,13 @@ public class OpenAiCompatibleGateway implements IAiGateway {
             ObjectMapper objectMapper
     ) {
         this(
-                endpoint, apiKey, model, timeoutSeconds, enabled, true, 900,
+                endpoint,
+                apiKey,
+                model,
+                new GatewayOptions(timeoutSeconds, enabled, true, 900, 0L),
                 HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(Math.max(1, timeoutSeconds))).build(),
-                objectMapper, Clock.systemUTC(), 0L
+                objectMapper,
+                Clock.systemUTC()
         );
     }
 
@@ -70,8 +89,13 @@ public class OpenAiCompatibleGateway implements IAiGateway {
             ObjectMapper objectMapper
     ) {
         this(
-                endpoint, apiKey, model, timeoutSeconds, enabled, true, 900,
-                httpClient, objectMapper, Clock.systemUTC(), 0L
+                endpoint,
+                apiKey,
+                model,
+                new GatewayOptions(timeoutSeconds, enabled, true, 900, 0L),
+                httpClient,
+                objectMapper,
+                Clock.systemUTC()
         );
     }
 
@@ -79,26 +103,22 @@ public class OpenAiCompatibleGateway implements IAiGateway {
             String endpoint,
             String apiKey,
             String model,
-            int timeoutSeconds,
-            boolean enabled,
-            boolean streamEnabled,
-            int defaultMaxTokens,
+            GatewayOptions options,
             HttpClient httpClient,
             ObjectMapper objectMapper,
-            Clock clock,
-            long retryDelayMs
+            Clock clock
     ) {
         this.endpoint = endpoint == null ? "" : endpoint.trim();
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.model = model == null ? "" : model.trim();
-        this.timeoutSeconds = Math.max(1, timeoutSeconds);
-        this.enabled = enabled;
-        this.streamEnabled = streamEnabled;
-        this.defaultMaxTokens = Math.max(64, defaultMaxTokens);
+        this.timeoutSeconds = Math.max(1, options.timeoutSeconds());
+        this.enabled = options.enabled();
+        this.streamEnabled = options.streamEnabled();
+        this.defaultMaxTokens = Math.max(64, options.defaultMaxTokens());
         this.httpClient = httpClient;
         this.objectMapper = objectMapper;
         this.clock = clock;
-        this.retryDelayMs = Math.max(0L, retryDelayMs);
+        this.retryDelayMs = Math.max(0L, options.retryDelayMs());
     }
 
     @Override
@@ -123,7 +143,7 @@ public class OpenAiCompatibleGateway implements IAiGateway {
         }
         try {
             JsonNode root = objectMapper.readTree(response.body());
-            String content = root.path("choices").path(0).path("message").path("content").asString("").trim();
+            String content = root.path("choices").path(0).path("message").path(KEY_CONTENT).asString("").trim();
             if (content.isBlank()) {
                 recordFailure();
                 throw new ValidationException("Respons AI kosong atau tidak dapat dibaca.");
@@ -206,7 +226,7 @@ public class OpenAiCompatibleGateway implements IAiGateway {
         if (!enabled) {
             return "AI dinonaktifkan (AI_ENABLED=false).";
         }
-        java.util.List<String> missing = new java.util.ArrayList<>();
+        List<String> missing = new ArrayList<>();
         if (endpoint.isEmpty()) {
             missing.add("OPENAI_ENDPOINT");
         }
@@ -293,7 +313,7 @@ public class OpenAiCompatibleGateway implements IAiGateway {
         }
         try {
             JsonNode node = objectMapper.readTree(data);
-            String delta = node.path("choices").path(0).path("delta").path("content").asString("");
+            String delta = node.path("choices").path(0).path("delta").path(KEY_CONTENT).asString("");
             if (!delta.isEmpty()) {
                 collected.append(delta);
                 onToken.accept(delta);
@@ -311,6 +331,6 @@ public class OpenAiCompatibleGateway implements IAiGateway {
     }
 
     private static Map<String, String> toPayloadMessage(AiChatMessage msg) {
-        return Map.of("role", msg.role().name().toLowerCase(Locale.ROOT), "content", msg.content());
+        return Map.of("role", msg.role().name().toLowerCase(Locale.ROOT), KEY_CONTENT, msg.content());
     }
 }

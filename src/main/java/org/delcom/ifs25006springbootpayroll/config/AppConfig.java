@@ -357,8 +357,13 @@ public class AppConfig {
                 .connectTimeout(java.time.Duration.ofSeconds(Math.max(1, timeoutSeconds)))
                 .build();
         return new OpenAiCompatibleGateway(
-                endpoint, apiKey, model, timeoutSeconds, enabled, streamEnabled, maxTokens,
-                client, objectMapper, clock, 200L
+                endpoint,
+                apiKey,
+                model,
+                new OpenAiCompatibleGateway.GatewayOptions(timeoutSeconds, enabled, streamEnabled, maxTokens, 200L),
+                client,
+                objectMapper,
+                clock
         );
     }
 

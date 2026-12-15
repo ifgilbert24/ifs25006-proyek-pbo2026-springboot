@@ -138,8 +138,9 @@ class OpenAiCompatibleGatewayTest {
             String base = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1";
             HttpClient realClient = HttpClient.newHttpClient();
             OpenAiCompatibleGateway gw = new OpenAiCompatibleGateway(
-                    base + "/", "sk-real", "gpt-test", 5, true, true, 0,
-                    realClient, objectMapper, Clock.systemUTC(), 1L
+                    base + "/", "sk-real", "gpt-test",
+                    new OpenAiCompatibleGateway.GatewayOptions(5, true, true, 0, 1L),
+                    realClient, objectMapper, Clock.systemUTC()
             );
             assertEquals("Ringkasan aman.", gw.complete("sys", "ok"));
             assertTrue(gw.complete(new AiRequest(
@@ -166,8 +167,9 @@ class OpenAiCompatibleGatewayTest {
 
             // Non-streaming mode delegates to complete()
             OpenAiCompatibleGateway noStreamGw = new OpenAiCompatibleGateway(
-                    base, "sk-real", "gpt-test", 5, true, false, 300,
-                    realClient, objectMapper, Clock.systemUTC(), 0L
+                    base, "sk-real", "gpt-test",
+                    new OpenAiCompatibleGateway.GatewayOptions(5, true, false, 300, 0L),
+                    realClient, objectMapper, Clock.systemUTC()
             );
             List<String> ns = new ArrayList<>();
             assertEquals("Ringkasan aman.", noStreamGw.stream(AiRequest.single("sys", "ok", "copilot"), ns::add).content());
@@ -178,8 +180,9 @@ class OpenAiCompatibleGatewayTest {
             // Bad responses & circuit breaker trip after 5 failures
             MutableClock cbClock = new MutableClock("2026-12-14T10:00:00Z");
             OpenAiCompatibleGateway cbGw = new OpenAiCompatibleGateway(
-                    base, "sk-real", "gpt-test", 5, true, true, 512,
-                    realClient, objectMapper, cbClock, 0L
+                    base, "sk-real", "gpt-test",
+                    new OpenAiCompatibleGateway.GatewayOptions(5, true, true, 512, 0L),
+                    realClient, objectMapper, cbClock
             );
             assertThrows(ValidationException.class, () -> cbGw.complete("sys", "err-500"));
             assertThrows(ValidationException.class, () -> cbGw.complete("sys", "blank-content"));

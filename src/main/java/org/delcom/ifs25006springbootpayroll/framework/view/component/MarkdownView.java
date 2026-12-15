@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
  */
 public class MarkdownView extends Div {
 
-    private static final Pattern BOLD_PATTERN = Pattern.compile("\\*\\*(.+?)\\*\\*");
+    private static final Pattern BOLD_PATTERN = Pattern.compile("\\*\\*([^*]{1,500})\\*\\*");
 
     public MarkdownView(String markdown) {
         addClassName("pr-md");
@@ -86,7 +86,7 @@ public class MarkdownView extends Div {
 
     private static String formatInline(String escaped) {
         Matcher m = BOLD_PATTERN.matcher(escaped);
-        StringBuffer sb = new StringBuffer();
+        StringBuilder sb = new StringBuilder();
         while (m.find()) {
             m.appendReplacement(sb, "<strong>" + Matcher.quoteReplacement(m.group(1)) + "</strong>");
         }

@@ -14,6 +14,7 @@ import java.io.IOException;
  */
 public class SecurityHeadersFilter extends OncePerRequestFilter {
 
+    private static final String CACHE_CONTROL_HEADER = "Cache-Control";
     private static final String IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
 
     @Override
@@ -29,12 +30,12 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
 
         String uri = request.getRequestURI();
         if (uri.startsWith("/VAADIN/build/")) {
-            response.setHeader("Cache-Control", IMMUTABLE_CACHE);
+            response.setHeader(CACHE_CONTROL_HEADER, IMMUTABLE_CACHE);
             filterChain.doFilter(request, new ImmutableCacheResponseWrapper(response));
             return;
         }
         if (!isStaticAsset(uri)) {
-            response.setHeader("Cache-Control", "no-store");
+            response.setHeader(CACHE_CONTROL_HEADER, "no-store");
         }
         filterChain.doFilter(request, response);
     }
@@ -56,7 +57,7 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
 
         @Override
         public void setHeader(String name, String value) {
-            if ("Cache-Control".equalsIgnoreCase(name)) {
+            if (CACHE_CONTROL_HEADER.equalsIgnoreCase(name)) {
                 return;
             }
             super.setHeader(name, value);
@@ -64,7 +65,7 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
 
         @Override
         public void addHeader(String name, String value) {
-            if ("Cache-Control".equalsIgnoreCase(name)) {
+            if (CACHE_CONTROL_HEADER.equalsIgnoreCase(name)) {
                 return;
             }
             super.addHeader(name, value);
