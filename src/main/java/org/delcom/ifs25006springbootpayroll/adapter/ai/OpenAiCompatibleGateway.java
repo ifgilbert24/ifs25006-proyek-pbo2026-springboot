@@ -177,17 +177,46 @@ public class OpenAiCompatibleGateway implements IAiGateway {
     }
 
     @Override
+    public AiHealthStatus statusSummary() {
+        if (!isEnabled()) {
+            return new AiHealthStatus(false, false, false, displayModel(), 0L, disabledReason());
+        }
+        return new AiHealthStatus(true, true, streamEnabled, displayModel(), 0L,
+                "Terkonfigurasi (klik Uji Koneksi Endpoint untuk cek koneksi)");
+    }
+
+    @Override
     public AiHealthStatus health() {
         if (!isEnabled()) {
-            return new AiHealthStatus(false, false, false, model, 0L,
-                    "Fitur AI nonaktif atau OPENAI_KEY/OPENAI_MODEL belum dikonfigurasi.");
+            return statusSummary();
         }
         try {
             AiResponse ping = complete(AiRequest.single("Balas singkat OK.", "ping", "health"));
-            return new AiHealthStatus(true, true, streamEnabled, model, ping.latencyMs(), "Terhubung");
+            return new AiHealthStatus(true, true, streamEnabled, displayModel(), ping.latencyMs(), "Terhubung");
         } catch (ValidationException ex) {
-            return new AiHealthStatus(true, false, streamEnabled, model, 0L, ex.getMessage());
+            return new AiHealthStatus(true, false, streamEnabled, displayModel(), 0L, ex.getMessage());
         }
+    }
+
+    private String displayModel() {
+        return model.isEmpty() ? "(belum diatur)" : model;
+    }
+
+    private String disabledReason() {
+        if (!enabled) {
+            return "AI dinonaktifkan (AI_ENABLED=false).";
+        }
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        if (endpoint.isEmpty()) {
+            missing.add("OPENAI_ENDPOINT");
+        }
+        if (apiKey.isEmpty() || "key".equalsIgnoreCase(apiKey)) {
+            missing.add("OPENAI_KEY");
+        }
+        if (model.isEmpty() || "nama-model".equalsIgnoreCase(model)) {
+            missing.add("OPENAI_MODEL");
+        }
+        return "Belum dikonfigurasi di .env/server: " + String.join(", ", missing) + ".";
     }
 
     private void ensureReady() {

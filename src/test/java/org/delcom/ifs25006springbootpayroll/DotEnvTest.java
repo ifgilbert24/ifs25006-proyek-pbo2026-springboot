@@ -1,6 +1,7 @@
 package org.delcom.ifs25006springbootpayroll;
 
 import com.vaadin.flow.server.AppShellSettings;
+import com.vaadin.flow.component.page.Inline;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -13,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -26,39 +28,48 @@ class DotEnvTest {
         String existingEnvKey = System.getenv().keySet().stream().findFirst().orElse("PATH");
 
         Path envFile = tempDir.resolve(".env");
-        Files.writeString(envFile, """
+        Files.writeString(envFile, "\uFEFFDOTENV_BOM=bomval\n" + """
                 # baris komentar
 
                 MALFORMED_LINE
                 =EMPTY_KEY
                 =
                 DOTENV_PLAIN=hello
+                export DOTENV_EXPORT=exported
                 DOTENV_DOUBLE="world"
                 DOTENV_SINGLE='value'
                 DOTENV_MISMATCH="abc'
                 DOTENV_SINGLE_MISMATCH='abc"
                 DOTENV_SINGLE_CHAR=a
+                DOTENV_BLANK_OS_ENV=fromDotEnv
                 DOTENV_PREEXISTING_PROP=overrideAttempt
                 """ + existingEnvKey + "=shouldNotOverrideEnv\n");
 
         try {
             DotEnv.load(envFile);
+            DotEnv.load(envFile, key -> "DOTENV_BLANK_OS_ENV".equals(key) ? "   " : System.getenv(key));
+            assertEquals("bomval", System.getProperty("DOTENV_BOM"));
             assertEquals("hello", System.getProperty("DOTENV_PLAIN"));
+            assertEquals("exported", System.getProperty("DOTENV_EXPORT"));
             assertEquals("world", System.getProperty("DOTENV_DOUBLE"));
             assertEquals("value", System.getProperty("DOTENV_SINGLE"));
             assertEquals("\"abc'", System.getProperty("DOTENV_MISMATCH"));
             assertEquals("'abc\"", System.getProperty("DOTENV_SINGLE_MISMATCH"));
             assertEquals("a", System.getProperty("DOTENV_SINGLE_CHAR"));
+            assertEquals("fromDotEnv", System.getProperty("DOTENV_BLANK_OS_ENV"));
             assertEquals("original", System.getProperty(existingKey));
             assertNull(System.getProperty(existingEnvKey));
         } finally {
             System.clearProperty(existingKey);
+            System.clearProperty("DOTENV_BOM");
             System.clearProperty("DOTENV_PLAIN");
+            System.clearProperty("DOTENV_EXPORT");
             System.clearProperty("DOTENV_DOUBLE");
             System.clearProperty("DOTENV_SINGLE");
             System.clearProperty("DOTENV_MISMATCH");
             System.clearProperty("DOTENV_SINGLE_MISMATCH");
             System.clearProperty("DOTENV_SINGLE_CHAR");
+            System.clearProperty("DOTENV_BLANK_OS_ENV");
         }
     }
 
@@ -83,6 +94,7 @@ class DotEnvTest {
         new App().configurePage(settings);
         verify(settings).setPageTitle("Sistem Penggajian | Payroll");
         verify(settings).addMetaTag(anyString(), anyString());
+        verify(settings).addInlineWithContents(any(Inline.Position.class), anyString(), any(Inline.Wrapping.class));
 
         App.main(new String[]{
                 "--spring.main.web-application-type=none",

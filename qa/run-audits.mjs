@@ -89,7 +89,7 @@ async function checkViewportAndAxe(page, routePath, label, viewports, axeResults
         await page.waitForTimeout(150);
 
         const axe = await new AxeBuilder({ page })
-            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
             .analyze();
         axeResults.push({
             route: `${routePath} (${theme})`,
@@ -177,9 +177,16 @@ async function main() {
 
         await login(page, ROOT_USERNAME, ROOT_PASSWORD);
 
-        // Uji Pusat Status AI, Command Palette, dan Copilot Drawer sebagai Admin
+        // Uji Pusat Status AI, Profil, Pengguna, Command Palette, dan Copilot Drawer sebagai Admin
         await checkViewportAndAxe(page, '/ai-status', 'ai-status', viewports, axeResults);
-        await page.locator('#ai-ping-btn').click();
+        await checkViewportAndAxe(page, '/profile', 'profile', viewports, axeResults);
+        await checkViewportAndAxe(page, '/users', 'users', viewports, axeResults);
+        await page.goto(`${BASE_URL}/ai-status`, { waitUntil: 'networkidle' });
+        await waitForVaadin(page);
+        await Promise.all([
+            page.waitForResponse(r => r.url().includes('v-r=uidl'), { timeout: 25000 }),
+            page.locator('#ai-ping-btn').click()
+        ]);
         await waitForVaadin(page);
 
         await page.locator('#cmd-palette-btn').click();
@@ -355,6 +362,9 @@ async function main() {
         console.log('=== AXE SUMMARY ===');
         for (const a of axeResults) {
             console.log(`${a.route}: ${a.violations.length} violations`);
+            for (const v of a.violations) {
+                console.log(`  - [${v.impact}] ${v.id} (${v.nodes} nodes): ${v.description}`);
+            }
         }
         console.log('=== LIGHTHOUSE SUMMARY ===');
         for (const l of lhResults) {

@@ -42,7 +42,7 @@ public class AiStatusView extends VerticalLayout implements BeforeEnterObserver 
 
     private final Div statsWrap = new Div();
     private final Div healthBanner = new Div();
-    private final Checkbox killSwitchBox = new Checkbox("Aktifkan Kill Switch Darurat AI (matikan semua fitur AI seketika)");
+    private final Checkbox killSwitchBox = new Checkbox("Matikan semua fitur AI sementara (Kill Switch Darurat - biarkan kosong agar AI aktif)");
     private final Div togglesWrap = new Div();
     private final Grid<AiFeedback> feedbackGrid = new Grid<>(AiFeedback.class, false);
     private User admin;
@@ -122,7 +122,9 @@ public class AiStatusView extends VerticalLayout implements BeforeEnterObserver 
 
         healthBanner.removeAll();
         healthBanner.setClassName("pr-banner " + (snap.health().reachable() ? "pr-banner-ok" : "pr-banner-warn"));
-        healthBanner.add(new Paragraph("Model: " + snap.health().model()
+        String modelLabel = (snap.health().model() == null || snap.health().model().isBlank())
+                ? "(belum diatur)" : snap.health().model();
+        healthBanner.add(new Paragraph("Model: " + modelLabel
                 + " | Status: " + snap.health().message()
                 + " | Streaming: " + (snap.health().streamingSupported() ? "Aktif" : "Fallback non-stream")));
 

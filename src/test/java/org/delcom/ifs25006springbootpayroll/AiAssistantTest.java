@@ -238,6 +238,11 @@ class AiAssistantTest {
         }
 
         @Override
+        public AiHealthStatus statusSummary() {
+            return health();
+        }
+
+        @Override
         public AiHealthStatus health() {
             return new AiHealthStatus(enabled, enabled, true, "stub", 5L, "OK");
         }

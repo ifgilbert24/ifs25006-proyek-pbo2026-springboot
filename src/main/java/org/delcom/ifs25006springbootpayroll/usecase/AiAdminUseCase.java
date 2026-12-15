@@ -61,10 +61,11 @@ public class AiAdminUseCase {
 
     public AiAdminSnapshot getStatus(User admin, boolean probeEndpoint) {
         UseCaseGuard.require(admin, Permission.MANAGE_USERS);
-        AiHealthStatus health = probeEndpoint
-                ? aiGateway.health()
-                : new AiHealthStatus(aiGateway.isEnabled(), aiGateway.isEnabled(), true, "configured",
-                metricsTracker.averageLatencyMs(), aiGateway.isEnabled() ? "Aktif" : "Nonaktif");
+        AiHealthStatus base = probeEndpoint ? aiGateway.health() : aiGateway.statusSummary();
+        AiHealthStatus health = rateLimiter.isKillSwitchActive()
+                ? new AiHealthStatus(false, false, base.streamingSupported(), base.model(), base.latencyMs(),
+                        "Kill Switch Darurat AI sedang AKTIF. Hapus centang di bawah untuk mengaktifkan AI.")
+                : base;
         return new AiAdminSnapshot(
                 health,
                 rateLimiter.isKillSwitchActive(),

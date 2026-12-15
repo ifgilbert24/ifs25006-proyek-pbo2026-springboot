@@ -64,6 +64,27 @@ class OpenAiCompatibleGatewayTest {
         AiHealthStatus health = gw.health();
         assertFalse(health.enabled());
         assertFalse(health.reachable());
+        assertTrue(health.message().contains("OPENAI_KEY"));
+        assertTrue(health.message().contains("OPENAI_MODEL"));
+
+        OpenAiCompatibleGateway flagOff = new OpenAiCompatibleGateway("https://ex.com/v1", "sk-1", "gpt-4o", 5, false, objectMapper);
+        assertTrue(flagOff.statusSummary().message().contains("AI_ENABLED=false"));
+
+        OpenAiCompatibleGateway emptyAll = new OpenAiCompatibleGateway("", "", "", 5, true, objectMapper);
+        AiHealthStatus emptySummary = emptyAll.statusSummary();
+        assertEquals("(belum diatur)", emptySummary.model());
+        assertTrue(emptySummary.message().contains("OPENAI_ENDPOINT"));
+        assertTrue(emptySummary.message().contains("OPENAI_KEY"));
+        assertTrue(emptySummary.message().contains("OPENAI_MODEL"));
+
+        OpenAiCompatibleGateway missingEndpoint = new OpenAiCompatibleGateway("", "sk-1", "gpt-4o", 5, true, objectMapper);
+        assertEquals("Belum dikonfigurasi di .env/server: OPENAI_ENDPOINT.", missingEndpoint.statusSummary().message());
+
+        OpenAiCompatibleGateway ready = new OpenAiCompatibleGateway("https://ex.com/v1", "sk-1", "gpt-4o", 5, true, objectMapper);
+        AiHealthStatus readySummary = ready.statusSummary();
+        assertTrue(readySummary.enabled());
+        assertTrue(readySummary.reachable());
+        assertEquals("gpt-4o", readySummary.model());
     }
 
     @Test

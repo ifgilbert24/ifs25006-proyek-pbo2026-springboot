@@ -17,6 +17,8 @@ public interface IAiGateway {
 
     AiResponse stream(AiRequest request, Consumer<String> onToken);
 
+    AiHealthStatus statusSummary();
+
     AiHealthStatus health();
 
     default String complete(String systemPrompt, String userPrompt) {

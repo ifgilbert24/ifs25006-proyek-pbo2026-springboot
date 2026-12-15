@@ -1,6 +1,7 @@
 package org.delcom.ifs25006springbootpayroll;
 
 import jakarta.servlet.FilterChain;
+import jakarta.servlet.http.HttpServletResponse;
 import org.delcom.ifs25006springbootpayroll.config.SecurityHeadersFilter;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -29,7 +30,21 @@ class SecurityHeadersFilterTest {
             verify(chain).doFilter(req, res);
         }
 
-        for (String staticPath : new String[]{"/VAADIN/build/app.js", "/lumo/lumo.css", "/icons/icon.png", "/uploads/a.png", "/styles.css", "/robots.txt"}) {
+        MockHttpServletRequest buildReq = new MockHttpServletRequest("GET", "/VAADIN/build/app.js");
+        MockHttpServletResponse buildRes = new MockHttpServletResponse();
+        filter.doFilter(buildReq, buildRes, (request, response) -> {
+            HttpServletResponse wrapped = (HttpServletResponse) response;
+            wrapped.setHeader("Cache-Control", "max-age=3600");
+            wrapped.addHeader("Cache-Control", "no-cache");
+            wrapped.setHeader("X-Test", "1");
+            wrapped.addHeader("X-Add", "2");
+        });
+        assertEquals("nosniff", buildRes.getHeader("X-Content-Type-Options"));
+        assertEquals("public, max-age=31536000, immutable", buildRes.getHeader("Cache-Control"));
+        assertEquals("1", buildRes.getHeader("X-Test"));
+        assertEquals("2", buildRes.getHeader("X-Add"));
+
+        for (String staticPath : new String[]{"/VAADIN/static/client.js", "/lumo/lumo.css", "/icons/icon.png", "/uploads/a.png", "/styles.css", "/robots.txt"}) {
             MockHttpServletRequest req = new MockHttpServletRequest("GET", staticPath);
             MockHttpServletResponse res = new MockHttpServletResponse();
             FilterChain chain = mock(FilterChain.class);

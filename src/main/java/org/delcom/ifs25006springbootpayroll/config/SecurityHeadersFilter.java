@@ -4,14 +4,17 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponseWrapper;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
 /**
- * Menambahkan header keamanan HTTP dan Cache-Control no-store untuk halaman non-statis.
+ * Menambahkan header keamanan HTTP, cache immutable untuk bundle ter-hash, dan no-store untuk halaman dinamis.
  */
 public class SecurityHeadersFilter extends OncePerRequestFilter {
+
+    private static final String IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
 
     @Override
     protected void doFilterInternal(
@@ -25,6 +28,11 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
         response.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
 
         String uri = request.getRequestURI();
+        if (uri.startsWith("/VAADIN/build/")) {
+            response.setHeader("Cache-Control", IMMUTABLE_CACHE);
+            filterChain.doFilter(request, new ImmutableCacheResponseWrapper(response));
+            return;
+        }
         if (!isStaticAsset(uri)) {
             response.setHeader("Cache-Control", "no-store");
         }
@@ -38,5 +46,28 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
                 || uri.startsWith("/uploads/")
                 || uri.equals("/styles.css")
                 || uri.equals("/robots.txt");
+    }
+
+    private static final class ImmutableCacheResponseWrapper extends HttpServletResponseWrapper {
+
+        private ImmutableCacheResponseWrapper(HttpServletResponse response) {
+            super(response);
+        }
+
+        @Override
+        public void setHeader(String name, String value) {
+            if ("Cache-Control".equalsIgnoreCase(name)) {
+                return;
+            }
+            super.setHeader(name, value);
+        }
+
+        @Override
+        public void addHeader(String name, String value) {
+            if ("Cache-Control".equalsIgnoreCase(name)) {
+                return;
+            }
+            super.addHeader(name, value);
+        }
     }
 }

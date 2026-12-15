@@ -103,6 +103,7 @@
     --lumo-contrast-50pct: #94A3B8;
     --lumo-contrast-70pct: #CBD5E1;
     --lumo-contrast-90pct: #F1F5F9;
+    --lumo-contrast: #F8FAFC;
     --lumo-header-text-color: var(--pr-ink);
 }
 

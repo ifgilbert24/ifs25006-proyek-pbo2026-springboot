@@ -115,6 +115,11 @@ class AiCopilotAndFeaturesTest {
         }
 
         @Override
+        public AiHealthStatus statusSummary() {
+            return health();
+        }
+
+        @Override
         public AiHealthStatus health() {
             return new AiHealthStatus(enabled, enabled, true, "stub-v2", 12L, enabled ? "OK" : "Nonaktif");
         }
@@ -402,6 +407,7 @@ class AiCopilotAndFeaturesTest {
 
         aiAdmin.setKillSwitch(admin, true);
         assertFalse(aiSupport.isAvailable());
+        assertTrue(aiAdmin.getStatus(admin, false).health().message().contains("Kill Switch"));
         assertThrows(ValidationException.class, () -> copilot.ask(fin, "Tes saat mati", null, s -> {}));
         aiAdmin.setKillSwitch(admin, false);
         assertTrue(aiSupport.isAvailable());

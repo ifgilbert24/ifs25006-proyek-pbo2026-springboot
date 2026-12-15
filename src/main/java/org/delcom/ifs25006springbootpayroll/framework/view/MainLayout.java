@@ -182,6 +182,7 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterN
         navbar.setJustifyContentMode(FlexComponent.JustifyContentMode.BETWEEN);
         navbar.setAlignItems(FlexComponent.Alignment.CENTER);
         navbar.setWidthFull();
+        navbar.getElement().setAttribute("role", "banner");
         addToNavbar(navbar);
         addToNavbar(false, aiPanel);
 

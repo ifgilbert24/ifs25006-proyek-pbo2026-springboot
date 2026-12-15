@@ -9,6 +9,12 @@ spring:
   sql:
     init:
       mode: never
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          max-age: 365d
+          cache-public: true
   devtools:
     restart:
       enabled: true
@@ -19,6 +25,8 @@ spring:
 
 server:
   port: ${APP_PORT:${PORT:8080}}
+  http2:
+    enabled: true
   compression:
     enabled: true
     min-response-size: 512
@@ -42,8 +50,8 @@ app:
   require-encryption: ${REQUIRE_ENCRYPTION:false}
   csv-delimiter: ${CSV_DELIMITER:;}
   ai:
-    endpoint: ${OPENAI_ENDPOINT:}
-    api-key: ${OPENAI_KEY:}
+    endpoint: ${OPENAI_ENDPOINT:${OPENAI_BASE_URL:}}
+    api-key: ${OPENAI_KEY:${OPENAI_API_KEY:}}
     model: ${OPENAI_MODEL:}
     timeout-seconds: ${AI_TIMEOUT_SECONDS:20}
     enabled: ${AI_ENABLED:true}
