@@ -128,6 +128,7 @@ pipeline {
 
                     echo "=== Trivy Scan ==="
 
+                    # qa/ hanya skrip audit lokal & extract-zip 2.0.1 belum memiliki versi perbaikan upstream
                     trivy fs \
                         --cache-dir .trivy-cache \
                         --scanners vuln \
@@ -136,6 +137,7 @@ pipeline {
                         --skip-dirs target \
                         --skip-dirs .mvn \
                         --skip-dirs node_modules \
+                        --skip-dirs qa \
                         --skip-dirs .trivy-cache \
                         --format table \
                         --exit-code 0 \
@@ -149,6 +151,7 @@ pipeline {
                         --skip-dirs target \
                         --skip-dirs .mvn \
                         --skip-dirs node_modules \
+                        --skip-dirs qa \
                         --skip-dirs .trivy-cache \
                         --format sarif \
                         --output trivy-results.sarif \
